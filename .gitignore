@@ -12,3 +12,10 @@ htmlcov/
 *.swp
 *.swo
 *~
+
+# keys / secrets
+*.key
+*.key.pub
+*.pem
+id_*
+.env

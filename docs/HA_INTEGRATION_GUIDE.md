@@ -782,7 +782,7 @@ HA quality-scale rules that concern the library and how they are tested:
 | async-dependency (no blocking I/O) | `tests/test_quality.py` (AST scan, coroutine checks), `test_e2e.py::test_parsing_runs_in_a_worker_thread_by_default` |
 | inject-websession | `test_e2e.py::test_injected_session_is_used_and_never_closed` |
 | strict-typing | `py.typed`, `mypy` strict config in `pyproject.toml` |
-| dependency-transparency | still open: publish to PyPI from CI from a public repo (§11) |
+| dependency-transparency | public repo + CI-built releases to PyPI via trusted publishing (`.github/workflows/publish.yml`); done once the first release is published (§11) |
 | stable errors for flows/coordinator | `test_quality.py::test_error_types_are_distinct_so_ha_can_map_them` |
 | no secrets in logs/state | `test_e2e.py::test_secrets_never_appear_in_logs_or_errors`, `test_quality.py` |
 | state compatibility across versions | `tests/test_tracker_edges.py` (unknown/missing fields) |
@@ -832,8 +832,10 @@ mocking `PolarisClient` / `run_check`.
 
 ## 11. Before the integration can install the library
 
-1. Publish `aiopolaris-powerpac` to PyPI (`uv build && uv publish`, or GitHub Actions
-   trusted publishing). Package name `aiopolaris-powerpac`, import `aiopolaris_powerpac`.
+1. Publish `aiopolaris-powerpac` to PyPI: a GitHub release `v<version>` triggers
+   `.github/workflows/publish.yml` (CI, tag/version check, build, PyPI trusted
+   publishing). Steps in the README's "Releasing". Package name
+   `aiopolaris-powerpac`, import `aiopolaris_powerpac`.
 2. Pin `requirements: ["aiopolaris-powerpac==<version>"]` in `manifest.json`.
 3. For local development before publishing: install the wheel into the HA dev
    environment (`pip install /workspace/aiopolaris-powerpac/dist/*.whl`) or a git URL

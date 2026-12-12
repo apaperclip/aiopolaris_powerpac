@@ -128,6 +128,19 @@ distinct error types for mapping to `ConfigEntryAuthFailed` / `UpdateFailed`,
 JSON-safe events and state (including state saved by older/newer versions), and
 no credentials in logs, reprs or saved state.
 
+CI (`.github/workflows/ci.yml`) runs ruff, mypy and the tests on Python 3.12–3.14
+for every push and pull request.
+
+### Releasing
+
+Publishing uses [PyPI trusted publishing](https://docs.pypi.org/trusted-publishers/)
+(`.github/workflows/publish.yml`): no API token is stored anywhere.
+
+1. Bump `version` in `pyproject.toml`, run `uv lock`, commit, push.
+2. On GitHub: **Releases → Draft a new release**, tag `v<version>` (e.g. `v0.10.0`),
+   publish. The workflow reruns CI, checks the tag matches the version, builds and
+   uploads to PyPI.
+
 ## CLI
 
 ```bash
