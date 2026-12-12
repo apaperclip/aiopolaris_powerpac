@@ -85,7 +85,7 @@ Tooling in the agent container: Python 3.13, `uv`, `git`, `rg`, Node. No `curl`
 | Topic | Decision |
 |---|---|
 | Domain | `polaris_powerpac` (HA loads `custom_components.polaris_powerpac`) |
-| Library name | **`aiopolaris-powerpac`** on PyPI, imported as **`aiopolaris_powerpac`** (renamed from `aiopolaris-powerpac` in 0.10.0, before any release; the `aio` prefix follows HA's convention for asyncio libraries). The CLI is `aiopolaris-powerpac`. The repo folder is `/workspace/aiopolaris-powerpac` (renamed too). The integration domain, events, actions and Store keys stay `polaris_powerpac`. |
+| Library name | **`aiopolaris-powerpac`** on PyPI, imported as **`aiopolaris_powerpac`** (renamed from `aiopolaris-powerpac` in 0.10.0, before any release; the `aio` prefix follows HA's convention for asyncio libraries). The CLI is `aiopolaris-powerpac`. The repo folder is `/workspace/aiopolaris-powerpac` (renamed too). The GitHub repo is **`apaperclip/aiopolaris_powerpac`** (underscore; public): https://github.com/apaperclip/aiopolaris_powerpac. The integration domain, events, actions and Store keys stay `polaris_powerpac`. |
 | Display name | `Polaris PowerPAC Library` |
 | Description | Uses the word "library", e.g. "Track your library checkouts, holds and due dates from a Polaris PowerPAC catalog." |
 | Supported catalogs | Polaris **PowerPAC** only (URLs `/polaris/…aspx`). Not Vega, Aspen, BiblioCommons, Mobile PAC. |
