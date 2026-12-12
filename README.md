@@ -54,13 +54,15 @@ Exceptions: `PolarisAuthError` (→ `ConfigEntryAuthFailed`),
 One call per check does everything in the right order:
 
 ```python
-from polaris_powerpac import PolarisClient, Tracker, run_check, summary
+from polaris_powerpac import CheckScope, PolarisClient, Tracker, run_check, summary
 
 client = PolarisClient(catalog_url, barcode, pin, session=async_create_clientsession(hass),
                        status_overrides={"Active": "pending"})
 tracker = Tracker.from_dict(await store.async_load())
 
-result = await run_check(client, tracker, dt_util.now().date())   # CheckResult
+result = await run_check(client, tracker, dt_util.now().date())   # CheckResult (full check)
+# between full checks, only re-read the requests page (ready for pickup, position):
+# result = await run_check(client, tracker, today, scope=CheckScope.REQUESTS)
 await store.async_save(tracker.to_dict())
 for event in result.events:                       # EventType values
     hass.bus.async_fire(f"polaris_powerpac_{event.type}", {...})
@@ -77,6 +79,11 @@ metrics = summary(tracker, today)                 # sensors
 | Details pages, new items only, max 20 per check | Skip that item, retry next check |
 | One batched title search | Continue with previous counts |
 | `PolarisAuthError` anywhere | Raise: stop polling, re-authenticate (avoids lockout) |
+
+`scope=CheckScope.REQUESTS` reads only the requests page (plus details of new
+requests) and leaves checked-out books untouched. If a request is no longer
+listed, it also reads the checked-out page, so a picked-up book is recorded as a
+loan linked to its request rather than a removed request.
 
 Exceptions: `PolarisAuthError` → `ConfigEntryAuthFailed`; `PolarisConnectionError`,
 `PolarisParseError` → `UpdateFailed`; `PolarisNotCatalogError` / `ValueError` → config flow error.

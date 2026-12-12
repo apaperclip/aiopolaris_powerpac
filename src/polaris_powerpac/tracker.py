@@ -647,6 +647,8 @@ class Tracker:
         self.loans: dict[str, Loan] = {}
         self.requests: dict[str, Request] = {}
         self.last_update: date | None = None
+        # last check that read the checked-out page (full scope)
+        self.last_loans_update: date | None = None
         self.due_soon_days = due_soon_days
         self.turnaround_days = turnaround_days
         self.min_observation_days = min_observation_days
@@ -659,6 +661,7 @@ class Tracker:
         return {
             "version": STATE_VERSION,
             "last_update": _jsonable(self.last_update),
+            "last_loans_update": _jsonable(self.last_loans_update),
             "seq": self._seq,
             "loans": {k: _jsonable(asdict(v)) for k, v in self.loans.items()},
             "requests": {k: _jsonable(asdict(v)) for k, v in self.requests.items()},
@@ -670,6 +673,8 @@ class Tracker:
         if not data:
             return t
         t.last_update = _d(data.get("last_update"))
+        # state saved before 0.10 only had full checks
+        t.last_loans_update = _d(data.get("last_loans_update", data.get("last_update")))
         t._seq = data.get("seq", 0)
         t.loans = {k: _load(Loan, v) for k, v in data.get("loans", {}).items()}
         t.requests = {k: _load(Request, v) for k, v in data.get("requests", {}).items()}
@@ -696,6 +701,12 @@ class Tracker:
             if h.details_url and (req is None or not req.details_fetched):
                 out.append(h)
         return out
+
+    def requests_gone(self, holds: list[Hold]) -> list[Request]:
+        """Open requests the Requests page no longer lists (picked up, cancelled,
+        ...). Telling those apart needs the checked-out page too."""
+        listed = {request_key(h) for h in holds}
+        return [r for r in self.open_requests if r.key not in listed]
 
     @staticmethod
     def bib_ids(account: Account) -> list[str]:
@@ -784,17 +795,33 @@ class Tracker:
         item_details: dict[str, ItemDetails | None] | None = None,
         request_details: dict[str, RequestDetails | None] | None = None,
         titles: dict[str, TitleInfo] | None = None,
+        include_loans: bool = True,
     ) -> list[Event]:
-        """Apply one successful check. Returns events in a stable order."""
+        """Apply one successful check. Returns events in a stable order.
+
+        With ``include_loans=False`` (a requests-only check) ``account.checkouts``
+        is ignored and loans are left untouched. Requests that are no longer
+        listed must not be applied that way: a request that disappeared may have
+        become a loan, which only the checked-out page shows, so this raises
+        ``ValueError`` -- ``run_check`` fetches the checked-out page instead.
+        """
         item_details = item_details or {}
         request_details = request_details or {}
         titles = titles or {}
         events: list[Event] = []
 
-        loan_matches = self._update_loans(account, today, item_details, titles, events)
+        if include_loans:
+            loan_matches = self._update_loans(account, today, item_details, titles, events)
+        else:
+            if gone := self.requests_gone(account.holds):
+                raise ValueError(f"{len(gone)} request(s) no longer listed; "
+                                 "a requests-only update can't tell if they were picked up")
+            loan_matches = {}
         self._update_requests(account, today, request_details, titles, loan_matches, events)
 
         self.last_update = today
+        if include_loans:
+            self.last_loans_update = today
         return events
 
     # -- loans ------------------------------------------------------------ #
@@ -815,7 +842,7 @@ class Tracker:
     def _reverted_loan(self, c: Checkout, d: ItemDetails | None) -> Loan | None:
         """A loan we closed at the last check that the library lists again."""
         for loan in self.loans.values():
-            if loan.is_open or loan.returned_on != self.last_update:
+            if loan.is_open or loan.returned_on != self.last_loans_update:
                 continue
             same_copy = (c.details_url and c.details_url == loan.details_url) or (
                 c.bib_id and c.bib_id == loan.bib_id)

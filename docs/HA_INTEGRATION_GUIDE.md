@@ -13,11 +13,14 @@
 * Build a custom integration `custom_components/polaris_powerpac/` (domain
   **`polaris_powerpac`**, display name **"Polaris PowerPAC Library"**).
 * All scraping, parsing, lifecycle tracking, estimates and metrics already live in
-  the library `polaris_powerpac` (repo: `/workspace/polaris-powerpac`, v0.9.1,
-  274 passing tests, 100% branch coverage, mypy strict). **The integration must not
+  the library `polaris_powerpac` (repo: `/workspace/polaris-powerpac`, v0.10.0,
+  290 passing tests, 100% branch coverage, mypy strict). **The integration must not
   scrape or parse HTML itself.**
-* One coordinator update = `await run_check(client, tracker, today)`, then
+* One coordinator update = `await run_check(client, tracker, today, scope=…)`, then
   `store.async_save(tracker.to_dict())`, then fire events. That's it.
+* **Schedule (decided):** checks at **8:00, 12:00 and 16:00** local time. The first
+  successful check of the day is a **full** check; the others are **requests-only**
+  (`CheckScope.REQUESTS`, 1 page + login) for faster "ready for pickup". §7.4.
 * **Organise by "Checked out" and "Requested"** using **two read-only To-do list
   entities** (agreed with the user): one item per book, the item's due date is the
   book's key date (due date / pick-up-by / estimated ready), the description holds
@@ -40,7 +43,7 @@
 |---|---|
 | Library source | `/workspace/polaris-powerpac/src/polaris_powerpac/` |
 | Library tests | `/workspace/polaris-powerpac/tests/` (`uv run pytest -q`) |
-| Library version | `0.9.1` (`pyproject.toml`) |
+| Library version | `0.10.0` (`pyproject.toml`) |
 | PyPI | **Not published yet** (package name `polaris-powerpac`). Needed before `manifest.json` `requirements` can resolve. See §11. |
 | Integration | **Not started.** Create it in a new repo/folder (suggested `/workspace/ha-polaris-powerpac/`). |
 | User run instructions | `/workspace/polaris-powerpac/RUN_LOCALLY.md` (throwaway Docker container) |
@@ -98,7 +101,7 @@ Tooling in the agent container: Python 3.13, `uv`, `git`, `rg`, Node. No `curl`
 | Estimated ready date | Status-based estimates (copy found / shipped / held) appear immediately. Queue-based estimates only after **7 days** of observing the request. |
 | Loan-period seed | Learned internally from the user's own checkouts (median of first-due − checkout), default 21. **Not exposed** in HA. |
 | Lifecycle | One "journey" per book; request linked to the loan it became. |
-| Check frequency | **UNDECIDED** (user said "daily"; agent suggested every few hours for faster "ready for pickup"). Make it an option. |
+| Check frequency | **Decided:** fixed times **8:00, 12:00, 16:00** (HA local time), editable in options. Most data needs only a daily check, so the **first successful check of the day is full** (checked out + requests + title search); the later ones are **requests-only** (requests page only; loans untouched). If a request vanished, the library also reads the checked-out page so a pickup is linked to its loan. No checks at other times (and none on HA restart if today's full check already ran). |
 | Retention of finished journeys | **UNDECIDED** (default suggestion: keep forever, option to prune after N years). |
 
 ---
@@ -109,9 +112,8 @@ Tooling in the agent container: Python 3.13, `uv`, `git`, `rg`, Node. No `curl`
    stage), or **C** (A + one-day markers per status change). §7.6.
 2. Per-book entities: none, a status enum sensor per book, and/or an
    estimated-ready date sensor per waiting book. §7.5.
-3. Update interval default (24 h vs. e.g. 6 h) and whether to expose it.
-4. Retention of finished journeys.
-5. Whether to auto-learn status label meanings from the Requests page's status
+3. Retention of finished journeys.
+4. Whether to auto-learn status label meanings from the Requests page's status
    key (would remove the need for `status_overrides`; not implemented — needs a
    dump of the key's HTML).
 
@@ -209,7 +211,7 @@ No row positions or session values ⇒ safe identities across checks.
 
 ---
 
-## 6. Library API reference (v0.9.1)
+## 6. Library API reference (v0.10.0)
 
 Import everything from `polaris_powerpac`. Python ≥ 3.12. Dependencies:
 `aiohttp>=3.9`, `beautifulsoup4>=4.12`. Ships `py.typed`; mypy clean.
@@ -263,10 +265,21 @@ All inherit `PolarisError` except `ValueError`.
 
 ```python
 result: CheckResult = await run_check(client, tracker, today, *,
-                                      fetch_titles=True, max_details_per_check=20)
+                                      scope=CheckScope.FULL,      # or CheckScope.REQUESTS / "requests"
+                                      fetch_titles=None,          # default: True for full, False for requests
+                                      max_details_per_check=20)
 # CheckResult(account, events: list[Event], titles: dict[str, TitleInfo],
-#             details_fetched: int, details_pending: int, warnings: list[str])
+#             details_fetched: int, details_pending: int, warnings: list[str],
+#             scope: CheckScope)   # what was actually applied
 ```
+
+Scopes:
+
+| Scope | Pages | Updates |
+|---|---|---|
+| `CheckScope.FULL` | checked out + requests + new details + title search | everything |
+| `CheckScope.REQUESTS` | requests page + new requests' details | requests only; **loans untouched**; `result.account.checkouts == []` (read loans from the tracker) |
+| `REQUESTS`, but a known request is no longer listed | + checked-out page (no title search) | full account update so a pickup becomes a loan linked to its request (`request_fulfilled`), not "removed"; `result.scope == FULL` |
 
 Policy (implemented in the library):
 
@@ -277,7 +290,9 @@ Policy (implemented in the library):
 | Batched title search (+ per-copy list for holds still waiting in line) | continue without titles, warning |
 | `PolarisAuthError` anywhere | always raised |
 
-Typical request count per check: ~5 (+1 per waiting hold, +1 per new item once).
+Typical request count: full ~5 (+1 per waiting hold, +1 per new item once);
+requests-only 1 (+2 if a login is needed, +1 per new request once, +1 if a
+request vanished). With the decided schedule: about 3 logins and ~10 pages a day.
 
 ### 6.4 Tracker
 
@@ -286,7 +301,11 @@ Tracker(*, due_soon_days=2, turnaround_days=5, min_observation_days=7,
         default_loan_period_days=21)
 Tracker.from_dict(data | None) -> Tracker      # {} or None → empty tracker
 tracker.to_dict() -> dict                       # JSON-safe; has "version": 1
-tracker.update(account, today, *, item_details, request_details, titles) -> list[Event]  # run_check calls this
+tracker.update(account, today, *, item_details, request_details, titles,
+               include_loans=True) -> list[Event]  # run_check calls this; include_loans=False
+                                                  # raises ValueError if a request vanished
+tracker.requests_gone(holds) -> list[Request]  # open requests no longer listed
+tracker.last_update / tracker.last_loans_update # date of last check / last full (loans) check
 tracker.journeys(today) -> list[Journey]       # newest first, one per book lifecycle
 tracker.checked_out(today) -> list[Journey]    # books you have: soonest due first (overdue first)
 tracker.requested(today) -> list[Journey]      # requests still listed: ready, in transit, copy found,
@@ -407,7 +426,7 @@ hacs.json              # if distributing via HACS
   "integration_type": "service",
   "iot_class": "cloud_polling",
   "issue_tracker": "<repo url>/issues",
-  "requirements": ["polaris-powerpac==0.9.1"],
+  "requirements": ["polaris-powerpac==0.10.0"],
   "version": "0.1.0"
 }
 ```
@@ -463,7 +482,7 @@ validate with `login()`, `async_update_reload_and_abort`.
 * `status_overrides` — UI as label → state pairs; offer `HoldStatus` values
   (`active, pending, in_transit, ready, inactive, …`). For this user:
   `Active → pending`. (Possibly a simple text field `Active=pending, …`.)
-* update interval (hours) — UNDECIDED default.
+* check times — default `08:00, 12:00, 16:00` (a time list); first of the day is full.
 * due-soon days (default 2) → `Tracker(due_soon_days=…)`.
 * retention of finished journeys — UNDECIDED.
 * (optional) per-book entities on/off, calendar mode A/B/C.
@@ -496,11 +515,27 @@ async def async_remove_entry(hass, entry):
 ```
 
 ```python
-# coordinator.py (sketch)
+# coordinator.py (sketch) -- update_interval=None; checks run at fixed times
+def schedule(self):   # call in async_setup_entry; entry.async_on_unload(the returned unsub)
+    return async_track_time_change(self.hass, self._scheduled, hour=self.check_hours,
+                                   minute=0, second=0)          # default [8, 12, 16]
+
+async def _scheduled(self, _now):
+    await self.async_refresh()
+
+def _scope(self, today):
+    # first successful check of the day is full; later ones only read requests
+    if self.tracker.last_loans_update != today:
+        return CheckScope.FULL
+    return CheckScope.REQUESTS
+
 async def _async_update_data(self):
     today = dt_util.now().date()
+    scope = self._scope(today)
+    if scope is CheckScope.REQUESTS and not self.tracker.open_requests:
+        return self._build_data(today, None)   # nothing to watch; no requests to the catalog
     try:
-        result = await run_check(self.client, self.tracker, today)
+        result = await run_check(self.client, self.tracker, today, scope=scope)
     except PolarisAuthError as err:
         raise ConfigEntryAuthFailed(str(err)) from err
     except PolarisError as err:
@@ -512,6 +547,9 @@ async def _async_update_data(self):
             "record_id": ev.record_id, "title": ev.title, "on": ev.on.isoformat(), **ev.data})
     if retention := self.options.retention_days:
         self.tracker.prune(today - timedelta(days=retention))
+    return self._build_data(today, result)
+
+def _build_data(self, today, result):
     return PolarisData(journeys=self.tracker.journeys(today),
                        checked_out=self.tracker.checked_out(today),
                        requested=self.tracker.requested(today),
@@ -523,7 +561,18 @@ async def _async_update_data(self):
   `to_dict()["version"]` is 1 too. Add a migration hook if formats change.
 * First refresh failing with auth → `ConfigEntryAuthFailed` triggers re-auth;
   with connection → `ConfigEntryNotReady` (coordinator handles this).
-* `update_interval` from options (UNDECIDED default).
+* **Schedule (decided):** `update_interval=None`; `async_track_time_change` at the
+  option's check times (default 8:00, 12:00, 16:00, HA local time). A failed full
+  check is retried at the next slot (still full, because `last_loans_update` isn't
+  today). Due-soon / overdue are date-based, so the daily full check suffices.
+* **On startup / reload:** if today's full check already ran (stored tracker's
+  `last_loans_update == today`), don't hit the catalog: build data from the stored
+  tracker (`async_config_entry_first_refresh` can call a path that skips
+  `run_check`). Otherwise run the full check. Avoids a login per HA restart.
+* A `refresh` action (optional) should respect the same scope rule.
+* Journeys' dates and estimates depend on `today`: also rebuild data (no catalog
+  request) just after midnight, e.g. `async_track_time_change(hour=0, minute=1)`
+  → `async_set_updated_data(self._build_data(today, None))`.
 * Keep one `PolarisClient` per entry for the entry's lifetime (session cookie
   reuse avoids logins).
 
@@ -751,6 +800,10 @@ mocking `PolarisClient` / `run_check`.
   entity IDs; same catalog doesn't ask.
 * Coordinator: auth error → re-auth; connection/parse error → UpdateFailed and
   tracker unchanged; events fired; Store saved.
+* Schedule: first check of the day full, later ones `CheckScope.REQUESTS`; failed
+  full check → next slot is full again; no catalog request when there are no open
+  requests or when today's full check already ran before a restart; midnight
+  rebuild without requests. Use `freezer`/`async_fire_time_changed`.
 * Calendar: inclusive→exclusive end conversion; option B stages.
 * To-do lists: items/order/due dates from `checked_out()` / `requested()`;
   read-only (no supported features); completed items from `recently_finished()`.

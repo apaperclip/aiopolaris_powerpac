@@ -11,6 +11,16 @@ Order and failure policy live here so integrations don't reimplement them:
    fails, the check still completes with the previous counts.
 4. ``tracker.update`` applies everything and returns events.
 
+Scopes (``scope=``):
+
+* ``CheckScope.FULL`` -- everything above (e.g. once a day).
+* ``CheckScope.REQUESTS`` -- a lighter check for "ready for pickup" between full
+  checks: the Requests page only, new requests' details, no title search, loans
+  untouched. If a request the tracker knows has disappeared (picked up,
+  cancelled, ...), the checked-out page is fetched too so a pickup is recorded
+  as a loan linked to its request; ``CheckResult.scope`` is then ``FULL``
+  (still without the title search).
+
 Auth failures always propagate (``PolarisAuthError``) so the caller can stop
 polling and ask for new credentials instead of risking a lockout.
 """
@@ -18,6 +28,7 @@ polling and ask for new credentials instead of risking a lockout.
 from __future__ import annotations
 
 import logging
+from enum import StrEnum
 from dataclasses import dataclass, field
 from datetime import date
 
@@ -31,6 +42,11 @@ _LOGGER = logging.getLogger(__name__)
 DEFAULT_MAX_DETAILS_PER_CHECK = 20
 
 
+class CheckScope(StrEnum):
+    FULL = "full"            # checked out + requests (+ title search)
+    REQUESTS = "requests"    # requests page only; loans untouched
+
+
 @dataclass
 class CheckResult:
     account: Account
@@ -39,6 +55,7 @@ class CheckResult:
     details_fetched: int = 0
     details_pending: int = 0            # left for the next check (cap or failure)
     warnings: list[str] = field(default_factory=list)
+    scope: CheckScope = CheckScope.FULL  # what was actually applied
 
 
 async def run_check(
@@ -46,15 +63,32 @@ async def run_check(
     tracker: Tracker,
     today: date,
     *,
-    fetch_titles: bool = True,
+    scope: CheckScope | str = CheckScope.FULL,
+    fetch_titles: bool | None = None,
     max_details_per_check: int = DEFAULT_MAX_DETAILS_PER_CHECK,
 ) -> CheckResult:
     """Fetch, enrich and apply one check. See module docstring for the policy.
 
+    ``fetch_titles`` defaults to True for a full check, False for a requests check.
+    In a requests check that isn't escalated, ``result.account.checkouts`` is empty
+    (not fetched) -- read loans from the tracker.
+
     Raises ``PolarisAuthError`` (stop polling, re-authenticate) or another
     ``PolarisError`` if the account pages couldn't be read (retry later).
     """
-    account = await client.get_account()
+    scope = CheckScope(scope)
+    if fetch_titles is None:
+        fetch_titles = scope is CheckScope.FULL
+    if scope is CheckScope.FULL:
+        account = await client.get_account()
+    else:
+        holds = await client.get_holds()
+        if tracker.requests_gone(holds):
+            # Picked up or ended? Only the checked-out page can tell.
+            scope = CheckScope.FULL
+            account = Account(checkouts=await client.get_checkouts(), holds=holds)
+        else:
+            account = Account(checkouts=[], holds=holds)
     warnings: list[str] = []
 
     todo_items = tracker.missing_item_details(account)
@@ -98,6 +132,8 @@ async def run_check(
         _LOGGER.warning("%s", w)
 
     events = tracker.update(account, today, item_details=item_details,
-                            request_details=request_details, titles=titles)
+                            request_details=request_details, titles=titles,
+                            include_loans=scope is CheckScope.FULL)
     return CheckResult(account=account, events=events, titles=titles,
-                       details_fetched=fetched, details_pending=pending, warnings=warnings)
+                       details_fetched=fetched, details_pending=pending, warnings=warnings,
+                       scope=scope)

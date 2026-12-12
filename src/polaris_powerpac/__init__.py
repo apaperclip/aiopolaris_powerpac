@@ -20,7 +20,7 @@ from .models import (
     RequestDetails,
     TitleInfo,
 )
-from .check import CheckResult, run_check
+from .check import CheckResult, CheckScope, run_check
 from .metrics import Metrics, summary
 from .projection import Projection, ProjectionMethod, project_availability
 from .tracker import (
@@ -43,6 +43,7 @@ __all__ = [
     "Account",
     "BranchAvailability",
     "CheckResult",
+    "CheckScope",
     "Checkout",
     "CopyCounts",
     "CopyStatus",
