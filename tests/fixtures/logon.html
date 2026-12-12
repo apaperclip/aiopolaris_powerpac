@@ -1,0 +1,22 @@
+<!-- Minimal PowerPAC logon.aspx: same form fields as a real catalog, no branding. -->
+<!DOCTYPE html>
+<html><head><title>Log In | Example Library Catalog</title></head>
+<body>
+<form method="post" action="./logon.aspx?ctx=7.1033.0.0.1" id="formMain">
+<div class="aspNetHidden">
+<input type="hidden" name="__VIEWSTATE" id="__VIEWSTATE" value="dGVzdC12aWV3c3RhdGU=" />
+<input type="hidden" name="__VIEWSTATEGENERATOR" id="__VIEWSTATEGENERATOR" value="ADF38500" />
+<input type="hidden" name="__VIEWSTATEENCRYPTED" id="__VIEWSTATEENCRYPTED" value="" />
+<input type="hidden" name="__EVENTVALIDATION" id="__EVENTVALIDATION" value="dGVzdC1ldmVudHZhbGlkYXRpb24=" />
+</div>
+<div id="ctl00_BodyMainContent">
+<label for="textboxBarcodeUsername">Library card number:</label>
+<input name="ctl00$BodyMainContent$textboxBarcodeUsername" type="text" maxlength="50" id="textboxBarcodeUsername" class="form-control" />
+<label for="textboxPassword">PIN:</label>
+<input name="ctl00$BodyMainContent$textboxPassword" type="password" maxlength="64" id="textboxPassword" class="form-control" autocomplete="off" />
+<input type="submit" name="ctl00$BodyMainContent$buttonSubmit" value="Login" id="buttonSubmit" class="btn btn-default" />
+</div>
+<a href="https://catalog.example.org/polaris/patronaccount/itemsout.aspx?ctx=7.1033.0.0.1">Items Out</a>
+<a href="https://catalog.example.org/polaris/patronaccount/requests.aspx?ctx=7.1033.0.0.1">Requests</a>
+</form>
+</body></html>

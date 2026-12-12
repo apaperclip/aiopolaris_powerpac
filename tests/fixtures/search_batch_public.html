@@ -1,0 +1,768 @@
+<!-- Public PowerPAC ajaxResults.aspx for a Boolean CN=.. OR CN=.. search. -->
+
+
+
+
+
+
+    
+
+
+
+
+
+<div class='c-results-utility c-results-utility--full'>
+  <div class="c-results-utility__container c-results-utility__container--result-count">
+    <div class="c-results-utility-result-count">
+        1
+        -
+        4
+        of
+        4
+    </div>
+    <div class="c-results-utility-per-page form-inline">  
+      <div class="c-results-utility-per-page__select-container select-styled">    
+        <select aria-label="Results per page dropdown" class="c-results-utility-per-page__select" id="dropdownResultsPerPageTop" onchange="javascript:ajaxLoadResultsPage(1, 0, 'Top', 0);">
+           <option value="10" selected>10</option>
+           <option value="20">20</option>
+           <option value="30">30</option>
+           <option value="50">50</option>
+           <option value="100">100</option>
+        </select>
+      </div>
+      <span aria-label="per page"  class="c-results-utility-per-page__label">per page</span>
+    </div>
+  </div>
+
+  
+      <div class="c-results-utility__container c-results-utility__container--sort-narrow c-results-utility__container--affix">
+
+        
+          <div class="c-results-utility-sort">
+            <label for="dropdownSortByTop" class="c-results-utility-sort__label">Sort</label>
+            <div class="c-results-utility-sort__select-container">             
+              
+                      <select style="width:100%; max-width: 150px;" class="c-results-utility-sort__select js-select-width" id="dropdownSortByTop" onchange="javascript:ajaxSortSearchResults('Top');" style="width: auto">
+                  
+                      <option value="RELEVANCE">Relevance</option>
+                  
+                      <option value="MP" selected>Most popular</option>
+                  
+                      <option value="AU">Author</option>
+                  
+                      <option value="TI">Title</option>
+                  
+                      <option value="CALL">Call number</option>
+                  
+                      <option value="PD">Publication date</option>
+                  
+                      <option value="AU_TI">Author, then Title</option>
+                  
+                      <option value="AU_PD">Author, then Publication date</option>
+                  
+                      <option value="TI_AU">Title, then Author</option>
+                  
+                      <option value="TI_PD">Title, then Publication date</option>
+                  
+                      <option value="TI_TOM">Title, then Format</option>
+                  
+                      <option value="PD_AU">Publication date, then Author</option>
+                  
+                      <option value="PD_TI">Publication date, then Title</option>
+                  
+                      <option value="CALL_AU">Call number, then author</option>
+                  
+                      <option value="CALL_TI">Call number, then title</option>
+                  
+                      <option value="CALL_PD">Call number, then publication date</option>
+                  
+                      </select>
+                   
+            </div>
+          </div>
+        
+
+        <div class="c-results-utility-narrow" style="display: block;" data-show-at-load="">
+          <div class="c-accordion c-accordion--results-utility" id="narrow-container" role="tablist" aria-multiselectable="true">
+            <div class="c-accordion__panel" id="c-accordion__panel-narrow">
+              <div class="c-accordion__heading" role="tab">
+                <h5 class="c-accordion__title">
+                  <a class="c-results-utility-narrow__link collapsed " role="button" href="javascript:showModalBasic('https://catalog.example.org/polaris/search/components/ajaxNarrowYourSearch.aspx', 'Filter')">                   
+                    <span class="c-results-utility-narrow__narrow-label">Filter</span>
+                    <span class="c-results-utility-narrow__narrowed-label">Filter</span>
+                  </a>
+                </h5>
+              </div>
+            </div>
+          </div>
+        </div>
+
+    </div>
+  
+                 
+
+
+  <div class="c-results-utility__container c-results-utility__container--pagination c-results-utility__container--last">
+    <div class="c-results-utility-full-pagination">
+        
+    </div>
+  </div>
+ 
+
+</div>
+
+
+
+
+
+
+
+<div id="searchResultsDIV">
+   
+        <div class="search__position">
+            <a id="__pos-1" href="#" aria-hidden="true" aria-label="Search Result"></a> 
+        </div>        
+        <div class="content-module content-module--search-result">  
+            <div class="content-container c-title-detail__title-display">
+                <div class="c-title-detail c-title-detail--initial-two-col">
+                    <div class="c-title-detail__container ">
+                        <div class="c-title-detail-media__container c-title-detail-media__container--no-border">
+                            <div class="c-title-detail__image-container">
+                                <div id="srcp_1" class="hover__container" width="1%" align="center" valign="top">
+                                    <img id="hover_image_1" class='c-title-detail__thumbnail hover__thumbnail' src="https://secure.syndetics.com/index.aspx?isbn=9780060263850/SC.GIF&client=examplepac&upc=&oclc=821796007" alt="Charlotte&#39;s web" data-position="1" data-isRBdigital="False">
+                                </div>
+                            </div>
+                            <div class="c-title-detail-meta">
+                                <div class="c-title-detail-formats__list">
+                                    
+                                    
+                                    
+                                    
+                                        <a href="javascript:showModalBasic('https://catalog.example.org/polaris/search/components/ajaxMARC.aspx?pos=1')">                 
+                                            <img class="c-title-detail-formats__img" src="https://catalog.example.org/polaris/custom/themes/example/formats/formatid01.gif" alt="Book" title="Book" border="0"/>
+                                        </a>
+                                    
+                                    
+                                                                    
+                                </div>                        
+                            </div>
+
+                            
+                                                       
+                                <div class="c-title-detail__3rd-party c-title-detail__pub-year">2012</div>
+                            
+                            
+                            
+                                <div class="c-title-detail__3rd-party">
+
+                                    
+                                    
+                                        <div class="novelist-lgr-9780060263850 c-title-detail__3rd-party-item--novelist-lexile" style="height:auto; width:auto !important;">
+                                        </div>
+                                    
+                            </div>
+                            
+                        </div>
+                        <div class="c-title-detail-info__container">
+                            <div class="c-title-detail-info-main__container">
+                                <div class="c-title-detail-info__result-num">
+                                    
+                                    
+                                </div>
+                            </div>
+                            <div class="c-title-detail-info-secondary__container " id="plres_1"  >
+				                <table cellpadding="0" cellspacing="0" width="100%" border="0">
+					                <tr class="nsm-brief-primary-zone">
+	<td width="100%"><table width="100%" cellpadding="5" cellspacing="0">
+		<tr valign="top">
+			<td width="1%" align="right" style="padding-left: 0; padding-right: 0;">1.</td><td style="align: left; width: 100%; valign: top; margin-top: 5px;"><div class="nsm-brief-primary-title-group">
+				<a class="nsm-brief-action-link" href="https://catalog.example.org/polaris/search/title.aspx?ctx=7.1033.0.0.1&amp;pos=1&amp;cn=2605997"><span class="nsm-short-item nsm-e135">Charlotte&#39;s web</span></a>
+			</div><div class="nsm-brief-primary-author-group">
+				by <span class="nsm-short-item nsm-e118"><a class="nsm-browse-link" href="../search/browse.aspx?ctx=7.1033.0.0.1&amp;type=Browse&amp;by=AU&amp;term=White%2c+E.+B.+(Elwyn+Brooks)%2c+1899-1985%2c&amp;page=0"><span class="nsm-browse-text">White, E. B. (Elwyn Brooks), 1899-1985,</span> author.</a></span>
+			</div></td><td nowrap="" width="1%" style="valign: top; text-align: right;"></td>
+		</tr>
+	</table></td>
+</tr><tr class="nsm-brief-secondary-zone">
+	<td><div class="nsm-brief-standard-group">
+		<span class="nsm-brief-label nsm-e249">Format: </span><span class="nsm-short-item nsm-e249">Book</span>
+	</div><div class="nsm-brief-standard-group">
+		<span class="nsm-brief-label nsm-e48">Year: </span><span class="nsm-short-item nsm-e48">2012</span>
+	</div></td>
+</tr><tr class="nsm-brief-secondary-zone">
+	<td></td>
+</tr><tr class="nsm-brief-secondary-zone">
+	<td><div class="nsm-brief-standard-group">
+		<span class="nsm-brief-label nsm-e32">Available copies: </span><span class="nsm-short-item nsm-e"><span class="nsm-brief-inline-subzone">68 (of 142)</span></span>
+	</div><div class="nsm-brief-standard-group">
+		<span class="nsm-brief-label nsm-e8">Current requests: </span><span class="nsm-short-item nsm-e8">1</span>
+	</div></td>
+</tr>
+                                    
+    				                <tr>
+						                <td colspan=2>
+                                            
+                                            
+                                            
+						                </td>
+					                </tr>
+				                </table>
+                                
+                                
+                            </div>
+                        </div>
+                    </div>
+                    <div class="c-title-detail-actions__container">
+                        <ul id="c-title-detail__button-list-" class="c-title-detail-actions__list" data-item-pos="1"  data-item-page="0">
+                             
+                            
+                                   
+                           
+                            
+                                   
+
+                            
+                                   
+
+                            
+                            
+                            <li class="c-title-detail-actions__item button-brief-availability" role="presentation">
+                                <a class="c-title-detail-actions__btn" id="buttonAvailability_1"
+                                    href="javascript:showModalBasicWithIframe('https://catalog.example.org/polaris/search/components/ajaxavailability.aspx?fp=1&level=local&morelink=0&pos=1&bibid=2605997&displayAeonOnly=0', '', false, false, false, 'Availability')">
+                                    <span class="glyphicon glyphicon-ok" aria-hidden="true"></span>
+                                        Check availability  
+				                </a>
+                            </li>
+				                   
+ 
+                            
+                            <li class="c-title-detail-actions__item button-brief-fulldisplay" role="presentation">
+					            <a class="c-title-detail-actions__btn" href="https://catalog.example.org/polaris/search/title.aspx?ctx=7.1033.0.0.1&pos=1&cn=2605997">
+                                    <span class="glyphicon glyphicon-tasks"></span>
+                                    More information
+					            </a>
+                            </li>
+            
+                            
+                            
+                            <li class="c-title-detail-actions__item button-brief-request" role="presentation">
+                            
+
+                                    <a class="c-title-detail-actions__btn" href="javascript:checkRequestLevel(1, 2605997, 1)">
+                                        <span class="glyphicon glyphicon-log-in" aria-hidden="true"></span>
+                                        Reserve
+                                    </a>                        
+                            
+                            </li>
+                            
+                            
+                            
+                           
+                       </ul>
+                       <div class="c-title-detail-actions__add-to-my-list dropdown--scroll-into-view">
+                           
+                           <span id=addtolist_1 ><a class="c-add-to-my-list" href="javascript:AddToList(2623, 1, '2605997', 0)">Add to bag or save for later</a>&nbsp;&nbsp;</span>
+                           
+                       </div>
+                    </div>
+                </div>
+            </div>
+            <hr />
+        </div> 
+	   
+        <div class="search__position">
+            <a id="__pos-2" href="#" aria-hidden="true" aria-label="Search Result"></a> 
+        </div>        
+        <div class="content-module content-module--search-result">  
+            <div class="content-container c-title-detail__title-display">
+                <div class="c-title-detail c-title-detail--initial-two-col">
+                    <div class="c-title-detail__container ">
+                        <div class="c-title-detail-media__container c-title-detail-media__container--no-border">
+                            <div class="c-title-detail__image-container">
+                                <div id="srcp_2" class="hover__container" width="1%" align="center" valign="top">
+                                    <img id="hover_image_2" class='c-title-detail__thumbnail hover__thumbnail' src="https://secure.syndetics.com/index.aspx?isbn=9781415728611/SC.GIF&client=examplepac&upc=097363427544&oclc=82144465" alt="Charlotte&#39;s web [2006]" data-position="2" data-isRBdigital="False">
+                                </div>
+                            </div>
+                            <div class="c-title-detail-meta">
+                                <div class="c-title-detail-formats__list">
+                                    
+                                    
+                                    
+                                    
+                                        <a href="javascript:showModalBasic('https://catalog.example.org/polaris/search/components/ajaxMARC.aspx?pos=2')">                 
+                                            <img class="c-title-detail-formats__img" src="https://catalog.example.org/polaris/custom/themes/example/formats/formatid33.gif" alt="DVD" title="DVD" border="0"/>
+                                        </a>
+                                    
+                                    
+                                                                    
+                                </div>                        
+                            </div>
+
+                            
+                                                       
+                                <div class="c-title-detail__3rd-party c-title-detail__pub-year">2007</div>
+                            
+                            
+                            
+                                <div class="c-title-detail__3rd-party">
+
+                                    
+                                    
+                                        <div class="novelist-lgr-9781415728611 c-title-detail__3rd-party-item--novelist-lexile" style="height:auto; width:auto !important;">
+                                        </div>
+                                    
+                            </div>
+                            
+                        </div>
+                        <div class="c-title-detail-info__container">
+                            <div class="c-title-detail-info-main__container">
+                                <div class="c-title-detail-info__result-num">
+                                    
+                                    
+                                </div>
+                            </div>
+                            <div class="c-title-detail-info-secondary__container " id="plres_2"  >
+				                <table cellpadding="0" cellspacing="0" width="100%" border="0">
+					                <tr class="nsm-brief-primary-zone">
+	<td width="100%"><table width="100%" cellpadding="5" cellspacing="0">
+		<tr valign="top">
+			<td width="1%" align="right" style="padding-left: 0; padding-right: 0;">2.</td><td style="align: left; width: 100%; valign: top; margin-top: 5px;"><div class="nsm-brief-primary-title-group">
+				<a class="nsm-brief-action-link" href="https://catalog.example.org/polaris/search/title.aspx?ctx=7.1033.0.0.1&amp;pos=2&amp;cn=1521441"><span class="nsm-short-item nsm-e135">Charlotte&#39;s web [2006]</span></a>
+			</div></td><td nowrap="" width="1%" style="valign: top; text-align: right;"></td>
+		</tr>
+	</table></td>
+</tr><tr class="nsm-brief-secondary-zone">
+	<td><div class="nsm-brief-standard-group">
+		<span class="nsm-brief-label nsm-e249">Format: </span><span class="nsm-short-item nsm-e249">DVD</span>
+	</div><div class="nsm-brief-standard-group">
+		<span class="nsm-brief-label nsm-e48">Year: </span><span class="nsm-short-item nsm-e48">2007</span>
+	</div></td>
+</tr><tr class="nsm-brief-secondary-zone">
+	<td></td>
+</tr><tr class="nsm-brief-secondary-zone">
+	<td><div class="nsm-brief-standard-group">
+		<span class="nsm-brief-label nsm-e32">Available copies: </span><span class="nsm-short-item nsm-e"><span class="nsm-brief-inline-subzone">18 (of 19)</span></span>
+	</div><div class="nsm-brief-standard-group">
+		<span class="nsm-brief-label nsm-e8">Current requests: </span><span class="nsm-short-item nsm-e8">0</span>
+	</div></td>
+</tr>
+                                    
+    				                <tr>
+						                <td colspan=2>
+                                            
+                                            
+                                            
+						                </td>
+					                </tr>
+				                </table>
+                                
+                                
+                            </div>
+                        </div>
+                    </div>
+                    <div class="c-title-detail-actions__container">
+                        <ul id="c-title-detail__button-list-" class="c-title-detail-actions__list" data-item-pos="2"  data-item-page="0">
+                             
+                            
+                                   
+                           
+                            
+                                   
+
+                            
+                                   
+
+                            
+                            
+                            <li class="c-title-detail-actions__item button-brief-availability" role="presentation">
+                                <a class="c-title-detail-actions__btn" id="buttonAvailability_2"
+                                    href="javascript:showModalBasicWithIframe('https://catalog.example.org/polaris/search/components/ajaxavailability.aspx?fp=1&level=local&morelink=0&pos=2&bibid=1521441&displayAeonOnly=0', '', false, false, false, 'Availability')">
+                                    <span class="glyphicon glyphicon-ok" aria-hidden="true"></span>
+                                        Check availability  
+				                </a>
+                            </li>
+				                   
+ 
+                            
+                            <li class="c-title-detail-actions__item button-brief-fulldisplay" role="presentation">
+					            <a class="c-title-detail-actions__btn" href="https://catalog.example.org/polaris/search/title.aspx?ctx=7.1033.0.0.1&pos=2&cn=1521441">
+                                    <span class="glyphicon glyphicon-tasks"></span>
+                                    More information
+					            </a>
+                            </li>
+            
+                            
+                            
+                            <li class="c-title-detail-actions__item button-brief-request" role="presentation">
+                            
+
+                                    <a class="c-title-detail-actions__btn" href="javascript:checkRequestLevel(2, 1521441, 1)">
+                                        <span class="glyphicon glyphicon-log-in" aria-hidden="true"></span>
+                                        Reserve
+                                    </a>                        
+                            
+                            </li>
+                            
+                            
+                            
+                           
+                       </ul>
+                       <div class="c-title-detail-actions__add-to-my-list dropdown--scroll-into-view">
+                           
+                           <span id=addtolist_2 ><a class="c-add-to-my-list" href="javascript:AddToList(2623, 2, '1521441', 0)">Add to bag or save for later</a>&nbsp;&nbsp;</span>
+                           
+                       </div>
+                    </div>
+                </div>
+            </div>
+            <hr />
+        </div> 
+	   
+        <div class="search__position">
+            <a id="__pos-3" href="#" aria-hidden="true" aria-label="Search Result"></a> 
+        </div>        
+        <div class="content-module content-module--search-result">  
+            <div class="content-container c-title-detail__title-display">
+                <div class="c-title-detail c-title-detail--initial-two-col">
+                    <div class="c-title-detail__container ">
+                        <div class="c-title-detail-media__container c-title-detail-media__container--no-border">
+                            <div class="c-title-detail__image-container">
+                                <div id="srcp_3" class="hover__container" width="1%" align="center" valign="top">
+                                    <img id="hover_image_3" class='c-title-detail__thumbnail hover__thumbnail' src="https://secure.syndetics.com/index.aspx?isbn=9780063448155/SC.GIF&client=examplepac&upc=&oclc=1534294847" alt="Charlotte&#39;s web" data-position="3" data-isRBdigital="False">
+                                </div>
+                            </div>
+                            <div class="c-title-detail-meta">
+                                <div class="c-title-detail-formats__list">
+                                    
+                                    
+                                    
+                                    
+                                        <a href="javascript:showModalBasic('https://catalog.example.org/polaris/search/components/ajaxMARC.aspx?pos=3')">                 
+                                            <img class="c-title-detail-formats__img" src="https://catalog.example.org/polaris/custom/themes/example/formats/formatid01.gif" alt="Board Books" title="Board Books" border="0"/>
+                                        </a>
+                                    
+                                    
+                                                                    
+                                </div>                        
+                            </div>
+
+                            
+                                                       
+                                <div class="c-title-detail__3rd-party c-title-detail__pub-year">2025</div>
+                            
+                            
+                            
+                                <div class="c-title-detail__3rd-party">
+
+                                    
+                                    
+                                        <div class="novelist-lgr-9780063448155 c-title-detail__3rd-party-item--novelist-lexile" style="height:auto; width:auto !important;">
+                                        </div>
+                                    
+                            </div>
+                            
+                        </div>
+                        <div class="c-title-detail-info__container">
+                            <div class="c-title-detail-info-main__container">
+                                <div class="c-title-detail-info__result-num">
+                                    
+                                    
+                                </div>
+                            </div>
+                            <div class="c-title-detail-info-secondary__container " id="plres_3"  >
+				                <table cellpadding="0" cellspacing="0" width="100%" border="0">
+					                <tr class="nsm-brief-primary-zone">
+	<td width="100%"><table width="100%" cellpadding="5" cellspacing="0">
+		<tr valign="top">
+			<td width="1%" align="right" style="padding-left: 0; padding-right: 0;">3.</td><td style="align: left; width: 100%; valign: top; margin-top: 5px;"><div class="nsm-brief-primary-title-group">
+				<a class="nsm-brief-action-link" href="https://catalog.example.org/polaris/search/title.aspx?ctx=7.1033.0.0.1&amp;pos=3&amp;cn=4272109"><span class="nsm-short-item nsm-e135">Charlotte&#39;s web</span></a>
+			</div><div class="nsm-brief-primary-author-group">
+				by <span class="nsm-short-item nsm-e118"><a class="nsm-browse-link" href="../search/browse.aspx?ctx=7.1033.0.0.1&amp;type=Browse&amp;by=AU&amp;term=White%2c+E.+B.+(Elwyn+Brooks)%2c+1899-1985&amp;page=0"><span class="nsm-browse-text">White, E. B. (Elwyn Brooks),</span> author.<span class="nsm-browse-text"> 1899-1985</span></a></span>
+			</div></td><td nowrap="" width="1%" style="valign: top; text-align: right;"></td>
+		</tr>
+	</table></td>
+</tr><tr class="nsm-brief-secondary-zone">
+	<td><div class="nsm-brief-standard-group">
+		<span class="nsm-brief-label nsm-e249">Format: </span><span class="nsm-short-item nsm-e249">Board Books</span>
+	</div><div class="nsm-brief-standard-group">
+		<span class="nsm-brief-label nsm-e48">Year: </span><span class="nsm-short-item nsm-e48">2025</span>
+	</div></td>
+</tr><tr class="nsm-brief-secondary-zone">
+	<td></td>
+</tr><tr class="nsm-brief-secondary-zone">
+	<td><div class="nsm-brief-standard-group">
+		<span class="nsm-brief-label nsm-e32">Available copies: </span><span class="nsm-short-item nsm-e"><span class="nsm-brief-inline-subzone">1 (of 6)</span></span>
+	</div><div class="nsm-brief-standard-group">
+		<span class="nsm-brief-label nsm-e8">Current requests: </span><span class="nsm-short-item nsm-e8">1</span>
+	</div></td>
+</tr>
+                                    
+    				                <tr>
+						                <td colspan=2>
+                                            
+                                            
+                                            
+						                </td>
+					                </tr>
+				                </table>
+                                
+                                
+                            </div>
+                        </div>
+                    </div>
+                    <div class="c-title-detail-actions__container">
+                        <ul id="c-title-detail__button-list-" class="c-title-detail-actions__list" data-item-pos="3"  data-item-page="0">
+                             
+                            
+                                   
+                           
+                            
+                                   
+
+                            
+                                   
+
+                            
+                            
+                            <li class="c-title-detail-actions__item button-brief-availability" role="presentation">
+                                <a class="c-title-detail-actions__btn" id="buttonAvailability_3"
+                                    href="javascript:showModalBasicWithIframe('https://catalog.example.org/polaris/search/components/ajaxavailability.aspx?fp=1&level=local&morelink=0&pos=3&bibid=4272109&displayAeonOnly=0', '', false, false, false, 'Availability')">
+                                    <span class="glyphicon glyphicon-ok" aria-hidden="true"></span>
+                                        Check availability  
+				                </a>
+                            </li>
+				                   
+ 
+                            
+                            <li class="c-title-detail-actions__item button-brief-fulldisplay" role="presentation">
+					            <a class="c-title-detail-actions__btn" href="https://catalog.example.org/polaris/search/title.aspx?ctx=7.1033.0.0.1&pos=3&cn=4272109">
+                                    <span class="glyphicon glyphicon-tasks"></span>
+                                    More information
+					            </a>
+                            </li>
+            
+                            
+                            
+                            <li class="c-title-detail-actions__item button-brief-request" role="presentation">
+                            
+
+                                    <a class="c-title-detail-actions__btn" href="javascript:checkRequestLevel(3, 4272109, 1)">
+                                        <span class="glyphicon glyphicon-log-in" aria-hidden="true"></span>
+                                        Reserve
+                                    </a>                        
+                            
+                            </li>
+                            
+                            
+                            
+                           
+                       </ul>
+                       <div class="c-title-detail-actions__add-to-my-list dropdown--scroll-into-view">
+                           
+                           <span id=addtolist_3 ><a class="c-add-to-my-list" href="javascript:AddToList(2623, 3, '4272109', 0)">Add to bag or save for later</a>&nbsp;&nbsp;</span>
+                           
+                       </div>
+                    </div>
+                </div>
+            </div>
+            <hr />
+        </div> 
+	   
+        <div class="search__position">
+            <a id="__pos-4" href="#" aria-hidden="true" aria-label="Search Result"></a> 
+        </div>        
+        <div class="content-module content-module--search-result">  
+            <div class="content-container c-title-detail__title-display">
+                <div class="c-title-detail c-title-detail--initial-two-col">
+                    <div class="c-title-detail__container ">
+                        <div class="c-title-detail-media__container c-title-detail-media__container--no-border">
+                            <div class="c-title-detail__image-container">
+                                <div id="srcp_4" class="hover__container" width="1%" align="center" valign="top">
+                                    <img id="hover_image_4" class='c-title-detail__thumbnail hover__thumbnail' src="https://secure.syndetics.com/index.aspx?isbn=9781415757895/SC.GIF&client=examplepac&upc=032429256508&oclc=781177346" alt="Charlotte&#39;s web" data-position="4" data-isRBdigital="False">
+                                </div>
+                            </div>
+                            <div class="c-title-detail-meta">
+                                <div class="c-title-detail-formats__list">
+                                    
+                                    
+                                    
+                                    
+                                        <a href="javascript:showModalBasic('https://catalog.example.org/polaris/search/components/ajaxMARC.aspx?pos=4')">                 
+                                            <img class="c-title-detail-formats__img" src="https://catalog.example.org/polaris/custom/themes/example/formats/formatid40.gif" alt="Blu-ray Disc" title="Blu-ray Disc" border="0"/>
+                                        </a>
+                                    
+                                    
+                                                                    
+                                </div>                        
+                            </div>
+
+                            
+                                                       
+                                <div class="c-title-detail__3rd-party c-title-detail__pub-year">2011</div>
+                            
+                            
+                            
+                                <div class="c-title-detail__3rd-party">
+
+                                    
+                                    
+                                        <div class="novelist-lgr-9781415757895 c-title-detail__3rd-party-item--novelist-lexile" style="height:auto; width:auto !important;">
+                                        </div>
+                                    
+                            </div>
+                            
+                        </div>
+                        <div class="c-title-detail-info__container">
+                            <div class="c-title-detail-info-main__container">
+                                <div class="c-title-detail-info__result-num">
+                                    
+                                    
+                                </div>
+                            </div>
+                            <div class="c-title-detail-info-secondary__container " id="plres_4"  >
+				                <table cellpadding="0" cellspacing="0" width="100%" border="0">
+					                <tr class="nsm-brief-primary-zone">
+	<td width="100%"><table width="100%" cellpadding="5" cellspacing="0">
+		<tr valign="top">
+			<td width="1%" align="right" style="padding-left: 0; padding-right: 0;">4.</td><td style="align: left; width: 100%; valign: top; margin-top: 5px;"><div class="nsm-brief-primary-title-group">
+				<a class="nsm-brief-action-link" href="https://catalog.example.org/polaris/search/title.aspx?ctx=7.1033.0.0.1&amp;pos=4&amp;cn=1941165"><span class="nsm-short-item nsm-e135">Charlotte&#39;s web</span></a>
+			</div></td><td nowrap="" width="1%" style="valign: top; text-align: right;"></td>
+		</tr>
+	</table></td>
+</tr><tr class="nsm-brief-secondary-zone">
+	<td><div class="nsm-brief-standard-group">
+		<span class="nsm-brief-label nsm-e249">Format: </span><span class="nsm-short-item nsm-e249">Blu-ray Disc</span>
+	</div><div class="nsm-brief-standard-group">
+		<span class="nsm-brief-label nsm-e48">Year: </span><span class="nsm-short-item nsm-e48">2011</span>
+	</div></td>
+</tr><tr class="nsm-brief-secondary-zone">
+	<td></td>
+</tr><tr class="nsm-brief-secondary-zone">
+	<td><div class="nsm-brief-standard-group">
+		<span class="nsm-brief-label nsm-e32">Available copies: </span><span class="nsm-short-item nsm-e"><span class="nsm-brief-inline-subzone">2 (of 3)</span></span>
+	</div><div class="nsm-brief-standard-group">
+		<span class="nsm-brief-label nsm-e8">Current requests: </span><span class="nsm-short-item nsm-e8">0</span>
+	</div></td>
+</tr>
+                                    
+    				                <tr>
+						                <td colspan=2>
+                                            
+                                            
+                                            
+						                </td>
+					                </tr>
+				                </table>
+                                
+                                
+                            </div>
+                        </div>
+                    </div>
+                    <div class="c-title-detail-actions__container">
+                        <ul id="c-title-detail__button-list-" class="c-title-detail-actions__list" data-item-pos="4"  data-item-page="0">
+                             
+                            
+                                   
+                           
+                            
+                                   
+
+                            
+                                   
+
+                            
+                            
+                            <li class="c-title-detail-actions__item button-brief-availability" role="presentation">
+                                <a class="c-title-detail-actions__btn" id="buttonAvailability_4"
+                                    href="javascript:showModalBasicWithIframe('https://catalog.example.org/polaris/search/components/ajaxavailability.aspx?fp=1&level=local&morelink=0&pos=4&bibid=1941165&displayAeonOnly=0', '', false, false, false, 'Availability')">
+                                    <span class="glyphicon glyphicon-ok" aria-hidden="true"></span>
+                                        Check availability  
+				                </a>
+                            </li>
+				                   
+ 
+                            
+                            <li class="c-title-detail-actions__item button-brief-fulldisplay" role="presentation">
+					            <a class="c-title-detail-actions__btn" href="https://catalog.example.org/polaris/search/title.aspx?ctx=7.1033.0.0.1&pos=4&cn=1941165">
+                                    <span class="glyphicon glyphicon-tasks"></span>
+                                    More information
+					            </a>
+                            </li>
+            
+                            
+                            
+                            <li class="c-title-detail-actions__item button-brief-request" role="presentation">
+                            
+
+                                    <a class="c-title-detail-actions__btn" href="javascript:checkRequestLevel(4, 1941165, 1)">
+                                        <span class="glyphicon glyphicon-log-in" aria-hidden="true"></span>
+                                        Reserve
+                                    </a>                        
+                            
+                            </li>
+                            
+                            
+                            
+                           
+                       </ul>
+                       <div class="c-title-detail-actions__add-to-my-list dropdown--scroll-into-view">
+                           
+                           <span id=addtolist_4 ><a class="c-add-to-my-list" href="javascript:AddToList(2623, 4, '1941165', 0)">Add to bag or save for later</a>&nbsp;&nbsp;</span>
+                           
+                       </div>
+                    </div>
+                </div>
+            </div>
+            <hr />
+        </div> 
+	
+</div>
+
+
+
+    
+
+
+<div class='c-results-utility c-results-utility--partial'>
+  <div class="c-results-utility__container c-results-utility__container--result-count">
+    <div class="c-results-utility-result-count">
+        1
+        -
+        4
+        of
+        4
+    </div>
+    <div class="c-results-utility-per-page form-inline">  
+      <div class="c-results-utility-per-page__select-container select-styled">    
+        <select aria-label="Results per page dropdown" class="c-results-utility-per-page__select" id="dropdownResultsPerPageBottom" onchange="javascript:ajaxLoadResultsPage(1, 1, 'Bottom', 0);">
+           <option value="10" selected>10</option>
+           <option value="20">20</option>
+           <option value="30">30</option>
+           <option value="50">50</option>
+           <option value="100">100</option>
+        </select>
+      </div>
+      <span aria-label="per page"  class="c-results-utility-per-page__label">per page</span>
+    </div>
+  </div>
+
+  
+                 
+
+
+  <div class="c-results-utility__container c-results-utility__container--pagination c-results-utility__container--last">
+    <div class="c-results-utility-full-pagination">
+        
+            <ul id="pagination-results-bottom" class="pagination-sm" style="margin: 0px;"></ul>
+        
+    </div>
+  </div>
+ 
+
+</div>
+
+
+
+
+
+
+

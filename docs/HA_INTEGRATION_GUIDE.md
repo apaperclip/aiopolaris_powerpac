@@ -1,0 +1,729 @@
+# Polaris PowerPAC Library — Home Assistant integration guide
+
+> **For the agent building the integration.** This document is the hand-off from
+> the session that built the `polaris-powerpac` Python library. It records every
+> decision made with the user, the facts learned about their library's catalog,
+> the library's API, and a recommended integration design. Read it fully before
+> writing code. Items marked **UNDECIDED** need the user's input.
+
+---
+
+## 0. TL;DR
+
+* Build a custom integration `custom_components/polaris_powerpac/` (domain
+  **`polaris_powerpac`**, display name **"Polaris PowerPAC Library"**).
+* All scraping, parsing, lifecycle tracking, estimates and metrics already live in
+  the library `polaris_powerpac` (repo: `/workspace/polaris-powerpac`, v0.9.0,
+  145 passing tests). **The integration must not scrape or parse HTML itself.**
+* One coordinator update = `await run_check(client, tracker, today)`, then
+  `store.async_save(tracker.to_dict())`, then fire events. That's it.
+* **Organise by "Checked out" and "Requested"** using **two read-only To-do list
+  entities** (agreed with the user): one item per book, the item's due date is the
+  book's key date (due date / pick-up-by / estimated ready), the description holds
+  status and other dates. Library: `tracker.checked_out()`, `tracker.requested()`,
+  `journey.key_date`, `journey.description()`, `journey.as_row()`. See §7.5.
+* Plus a few summary sensors + a calendar + optional 1–2 entities per book.
+  The user explicitly does **not** want "tens of entities per book".
+* Never use the user's real credentials from the agent session. The catalog locks
+  a card for 5 minutes after 5 failed logins.
+
+---
+
+## 1. Project status and where things are
+
+| Item | Location / state |
+|---|---|
+| Library source | `/workspace/polaris-powerpac/src/polaris_powerpac/` |
+| Library tests | `/workspace/polaris-powerpac/tests/` (`uv run pytest -q`) |
+| Library version | `0.9.0` (`pyproject.toml`) |
+| PyPI | **Not published yet** (package name `polaris-powerpac`). Needed before `manifest.json` `requirements` can resolve. See §11. |
+| Integration | **Not started.** Create it in a new repo/folder (suggested `/workspace/ha-polaris-powerpac/`). |
+| User run instructions | `/workspace/polaris-powerpac/RUN_LOCALLY.md` (throwaway Docker container) |
+| Library README | `/workspace/polaris-powerpac/README.md` |
+| Real (scrubbed) dumps from the user | `/workspace/polaris-powerpac/fixtures/` — git-ignored, contains the user's reading list. **Do not copy into any repo.** Anonymised versions are in `tests/fixtures/`. |
+
+Tooling in the agent container: Python 3.13, `uv`, `git`, `rg`, Node. No `curl`
+(use Python `urllib`). Docker image defined in `/workspace/dockerfile`.
+
+---
+
+## 2. Working rules for the agent (from the user)
+
+1. **Credentials stay with the user.** The agent can read the container's env,
+   files and `/proc`, so the user runs anything needing their card/PIN in a
+   **separate throwaway container** (see `RUN_LOCALLY.md`) and shares only output
+   files they've reviewed. Never ask for, store or echo the card number or PIN.
+2. **Don't log in to the real catalog from the agent.** Earlier sessions used a
+   made-up card a few times; failed logins count toward a lockout (possibly per IP,
+   which the agent shares with the user's network). Public catalog pages (search,
+   title, availability) are fine, paced, sparingly.
+3. **Multi-line pastes arrive split into separate messages** in the user's
+   terminal UI. Ask the user to write output to a file under
+   `/workspace/polaris-powerpac/fixtures/` and tell you when it's safe to read.
+4. **Fixtures:** anything committed must be anonymised (titles, authors, ISBNs,
+   barcodes, branch names, request ids replaced). The library's `--dump` already
+   scrubs personal data; still let the user review before reading.
+5. The user prefers being asked before design changes; don't change behaviour
+   they didn't ask for (e.g. an earlier unrequested change to the loan-period seed
+   had to be reverted).
+
+---
+
+## 3. Decisions already made
+
+| Topic | Decision |
+|---|---|
+| Domain | `polaris_powerpac` (same as the Python package; no conflict — HA loads `custom_components.polaris_powerpac`) |
+| Display name | `Polaris PowerPAC Library` |
+| Description | Uses the word "library", e.g. "Track your library checkouts, holds and due dates from a Polaris PowerPAC catalog." |
+| Supported catalogs | Polaris **PowerPAC** only (URLs `/polaris/…aspx`). Not Vega, Aspen, BiblioCommons, Mobile PAC. |
+| No prefilled library | Do **not** prefill the user's library anywhere (library or integration). User enters a catalog URL. |
+| Source of truth | The library catalog. A check that loads successfully is applied as-is (no "suspicion" logic). A check that fails to load is skipped entirely. |
+| History | Change history lives in HA (events + entity state history). The library's records keep current values plus a per-book dated `timeline` (needed for the calendar). |
+| Persistence | Tracker state in HA `Store` → `.storage/polaris_powerpac.<config_entry_id>`. |
+| Organisation | Two groups, **Checked out** and **Requested**, each listing books with status, dates and forecast dates — presented as **two read-only To-do lists** (§7.5). |
+| Entities | 2 To-do lists + few summary sensors + calendar. **1–2 entities per book is acceptable**; tens per book is not. |
+| Calendar | One entry **per book** for the whole lifecycle (request → return) — option **A**. User is still weighing per-stage entries (**B**); library supports both (§7.6). |
+| Waiting-book calendar text | Only what affects place in line + estimate (position, copies on shelf / checked out, estimated ready date). |
+| Ready-book calendar text | `Ready for pickup at <branch>` / `Pick up by <date>`. |
+| Copy breakdown (87 copies = 63 out, 11 held…) | **Not** as entities. Available via an action returning data, sensor attributes, calendar text (summary only), diagnostics. |
+| Estimated ready date | Status-based estimates (copy found / shipped / held) appear immediately. Queue-based estimates only after **7 days** of observing the request. |
+| Loan-period seed | Learned internally from the user's own checkouts (median of first-due − checkout), default 21. **Not exposed** in HA. |
+| Lifecycle | One "journey" per book; request linked to the loan it became. |
+| Check frequency | **UNDECIDED** (user said "daily"; agent suggested every few hours for faster "ready for pickup"). Make it an option. |
+| Retention of finished journeys | **UNDECIDED** (default suggestion: keep forever, option to prune after N years). |
+
+---
+
+## 4. Undecided — ask the user
+
+1. Calendar design: **A** (one entry per book, current), **B** (one entry per
+   stage), or **C** (A + one-day markers per status change). §7.6.
+2. Per-book entities: none, a status enum sensor per book, and/or an
+   estimated-ready date sensor per waiting book. §7.5.
+3. Update interval default (24 h vs. e.g. 6 h) and whether to expose it.
+4. Retention of finished journeys.
+5. Whether to auto-learn status label meanings from the Requests page's status
+   key (would remove the need for `status_overrides`; not implemented — needs a
+   dump of the key's HTML).
+6. Multiple cards (family): one config entry per card is assumed. Naming of
+   entities per card.
+
+---
+
+## 5. Background: Polaris PowerPAC and the user's library
+
+### 5.1 System
+
+* **Polaris** = the ILS (Clarivate, formerly Innovative). **PowerPAC** = its
+  public web catalog / patron account site (ASP.NET WebForms). The user's catalog
+  footer: `Version: 8.1.7065.1 © 2026 Clarivate`.
+* No patron API; the library scrapes HTML. PAPI (official API) needs staff keys.
+
+### 5.2 The user's library (do not hard-code any of this)
+
+* The user's library is a member of a multi-library consortium sharing one
+  PowerPAC catalog. **Its name, URLs and branch names are deliberately not in this
+  public repo** — they're in `/workspace/PRIVATE_LIBRARY_NOTES.md` (outside the
+  repo; read it in the agent workspace, never copy it into code, tests, docs or
+  commits).
+* The library's homepage links to the consortium catalog
+  `https://<catalog-host>/polaris/…?ctx=<org>.1033.0.0.<n>`.
+* `ctx` = `<org>.<lang>.x.x.x`; `<org>` selects the member library, 1033 = English.
+* **The catalog URL must carry `ctx`**: without it, the search results show
+  "System availability" and **omit "Current requests"** (`current_requests=None`).
+  Homepage discovery finds the `ctx`. Config flow should warn if
+  `client.ctx is None` after `verify_catalog()`.
+
+### 5.3 Login and lockout
+
+* Login: `logon.aspx` form (ViewState) with card number + PIN.
+* Failed login message: "…card number or PIN you entered is incorrect… Login
+  attempt N of 5; after 5 unsuccessful attempts, you will be unable to log in for
+  5 minutes." Tracking key unknown (card number and/or IP).
+* ⇒ **Never retry a failed login automatically.** On `PolarisAuthError` raise
+  `ConfigEntryAuthFailed` and start re-auth.
+
+### 5.4 Hold status labels at this library (renamed from Polaris defaults)
+
+| Catalog label | Description on the site | Library `HoldStatus` |
+|---|---|---|
+| Requested | "Your reserve request has been received and you are on the waiting list." | `active` (waiting) |
+| **Active** | "An item has been found to fill your request." | default `active` ⚠️ — **needs override → `pending`** |
+| Shipped | "Your item is in transit to your pickup location." | `in_transit` |
+| Held | "Your item is currently available for pick up." | `ready` |
+| Suspended | "You have postponed the item and remain on the waiting list…" | `inactive` |
+| Cancelled | "…you will be removed from the waiting list after 14 days." | `cancelled` |
+| Unclaimed | "…held for more than 7 days and is no longer available for pick up." | `unclaimed` |
+| Expired | "No items were found to fill your request in the specified time period." | `expired` |
+| Not supplied | "No items were found to fill your request." | `not_supplied` |
+
+Standard Polaris uses "Active" = waiting, "Pending" = found. So the config/options
+flow should offer `status_overrides`, and for this user the needed value is
+`{"Active": "pending"}`. Without it a found copy is treated as still waiting.
+Matching is case-insensitive and ignores trailing "(as of …)"/"[date]".
+
+Status cells look like `Requested (since 12/11/2026)` or `Active (as of 12/11/2026)`
+— both parsed into `status_date`.
+
+### 5.5 Stable identifiers (confirmed from real link shapes)
+
+| Thing | Link | Library field |
+|---|---|---|
+| Physical copy (loan) | `patronaccount/components/ajaxiteminfo.aspx?RecID=N&VendorObjID=&VendorID=N` | `Checkout.details_url`, `Checkout.item_id` (= RecID) |
+| Request | `patronaccount/components/ajaxrequestdetails.aspx?ReqID=N&ReqTypID=N` | `Hold.details_url`, `Hold.hold_id` (= ReqID) |
+| Title (bib record) | `search/title.aspx?…&cn=N` | `bib_id` |
+
+No row positions or session values ⇒ safe identities across checks.
+
+### 5.6 Page facts
+
+* Items Out columns: Title, Due date, Renewals available, Call number, Owning
+  library, Format (empty), Item Details link. **No author column.**
+* Renewable rows have a checkbox ⇒ `can_renew`. Non-renewable rows had
+  "reserved by another patron" as the block reason.
+* Requests columns: Title (+ "by Author"), Status (+ date), Position ("56 of 56"),
+  Pickup library, Format, information link. No request-date column; **Date Placed**
+  is on the request details page.
+* Item Details page: Title, Author, Publisher, Format, Item Barcode, Item call
+  number, Owning library, Loaning Branch, Date of Checkout, Due date, Renewals
+  Permitted (+ "Renewals denied because: …"). No requested date.
+* Request details page: Title, Author, ISBN/ISSN, Format, Series, Status
+  (`Active [12/11/2026]`), Date Placed, Activation date, Expiration Date, Pickup
+  library, Process ("First available copy.").
+* Public search (`ajaxResults.aspx`) per title: "Available copies: X (of Y)",
+  "Current requests: N", author, format, year, series, ISBN. A Boolean search
+  `CN=a OR CN=b …` returns many titles in one page (any `hpp` works; verified 23/23).
+* Public availability (`ajaxavailability.aspx`) lists every copy with a status:
+  `In`, `Out`, `Held`, `Transferred`, `On-Order`, `Shelving Cart`, …
+  ("Available copies … of 87" **includes on-order copies**.)
+* Loan period at this library: 21 days.
+* Lists are assumed unpaginated; the parser **refuses** pages showing
+  "Page X of N" with N > 1 (raises `PolarisParseError`) to avoid false returns.
+
+---
+
+## 6. Library API reference (v0.9.0)
+
+Import everything from `polaris_powerpac`. Python ≥ 3.12. Dependencies:
+`aiohttp>=3.9`, `beautifulsoup4>=4.12`. Ships `py.typed`; mypy clean.
+
+### 6.1 Client
+
+```python
+PolarisClient(catalog_url: str, barcode: str, pin: str, *,
+              ctx: str | None = None,
+              status_overrides: dict[str, HoldStatus | str] | None = None,
+              session: aiohttp.ClientSession | None = None,
+              timeout: float = 30,
+              parse_in_thread: bool = True,
+              request_interval: float | None = None)   # default 1.0 s between requests
+```
+
+| Method | Requests | Notes |
+|---|---|---|
+| `await verify_catalog() -> str` | 1–3 | No login. Follows a homepage link to the catalog if needed. Returns base URL. Raises `PolarisNotCatalogError` / `PolarisConnectionError`. |
+| `client.ctx`, `client.base_url` | – | After `verify_catalog()`; warn if `ctx is None`. |
+| `await login()` | 2 | Raises `PolarisAuthError` with the catalog's message. Use in config flow to validate. |
+| `await logout()` | 1 | Optional, e.g. on unload. |
+| `await close()` | – | Closes only a session the client created itself. |
+| `await get_account() -> Account` | 2 (+2 login if session expired) | `Account.checkouts`, `Account.holds` |
+| `await get_item_details(checkout)` | 1 | Re-logs in once on session expiry. |
+| `await get_request_details(hold)` | 1 | Same. |
+| `await get_titles(bib_ids, *, copy_details_for=())` | 2 per 50 titles, +1 per id in `copy_details_for` | Public. |
+| `await get_copy_status(bib_id) -> TitleInfo` | 2 | Public, any title: `.copies` (CopyCounts), `.branches`, author, ISBN, requests. For an HA action. |
+| `normalize_catalog_url(url) -> (URL, ctx)` | – | Raises `ValueError` on typos (no TLD, spaces, `https:/x`). Use in config flow. |
+
+Politeness built in: ≥1 s between requests, never parallel, no auto-retries,
+gzip, 30 s timeout, honest UA `polaris-powerpac/<ver> (personal library account
+sync; Home Assistant)`, parsing in a worker thread.
+
+**Session:** pass `async_create_clientsession(hass)` (own cookie jar). Do **not**
+pass `async_get_clientsession(hass)` (shared jar).
+
+### 6.2 Exceptions → HA mapping
+
+| Exception | Meaning | In coordinator | In config flow |
+|---|---|---|---|
+| `PolarisAuthError` | Bad card/PIN or session couldn't be established | `ConfigEntryAuthFailed` (starts re-auth; stop polling) | error `invalid_auth` |
+| `PolarisConnectionError` (`.status` = HTTP code or None) | Network/HTTP | `UpdateFailed` | `cannot_connect` |
+| `PolarisParseError` | Unexpected page (layout change, paginated list) | `UpdateFailed` | `unknown` |
+| `PolarisNotCatalogError` | URL isn't / doesn't link to a PowerPAC catalog | – | `not_catalog` |
+| `ValueError` (from `normalize_catalog_url`/client ctor) | Malformed URL | – | `invalid_url` |
+
+All inherit `PolarisError` except `ValueError`.
+
+### 6.3 One check: `run_check`
+
+```python
+result: CheckResult = await run_check(client, tracker, today, *,
+                                      fetch_titles=True, max_details_per_check=20)
+# CheckResult(account, events: list[Event], titles: dict[str, TitleInfo],
+#             details_fetched: int, details_pending: int, warnings: list[str])
+```
+
+Policy (implemented in the library):
+
+| Step | On failure |
+|---|---|
+| Account pages | raise; **tracker untouched** |
+| Details pages — only for loans/requests never fetched, max 20/check | skip item, warning, retried next check |
+| Batched title search (+ per-copy list for holds still waiting in line) | continue without titles, warning |
+| `PolarisAuthError` anywhere | always raised |
+
+Typical request count per check: ~5 (+1 per waiting hold, +1 per new item once).
+
+### 6.4 Tracker
+
+```python
+Tracker(*, due_soon_days=2, turnaround_days=5, min_observation_days=7,
+        default_loan_period_days=21)
+Tracker.from_dict(data | None) -> Tracker      # {} or None → empty tracker
+tracker.to_dict() -> dict                       # JSON-safe; has "version": 1
+tracker.update(account, today, *, item_details, request_details, titles) -> list[Event]  # run_check calls this
+tracker.journeys(today) -> list[Journey]       # newest first, one per book lifecycle
+tracker.checked_out(today) -> list[Journey]    # books you have: soonest due first (overdue first)
+tracker.requested(today) -> list[Journey]      # requests still listed: ready, in transit, copy found,
+                                               #   waiting, suspended, then ended-but-listed (cancelled ~14 d)
+tracker.recently_finished(today, days=30)      # returned / ended in the window, newest first
+tracker.project(request, today) -> Projection | None
+tracker.typical_loan_period_days() -> int      # internal seed
+tracker.prune(before: date) -> int             # drops whole finished journeys
+tracker.loans / tracker.requests / open_loans / open_requests
+```
+
+`today` must be the **HA-local date**: `dt_util.now().date()`.
+
+### 6.5 Journey (one book: request → loan → return)
+
+| Field | Type | Use |
+|---|---|---|
+| `id` | str | Stable per journey (request record id if requested, else loan id). Use for per-book entity `unique_id`, To-do item `uid` and calendar `uid`. |
+| `key_date` | date / None | The one date a list shows: checked out → due date; ready → pick-up-by; waiting / copy found / in transit → estimated ready (None in the first week); finished → end. → To-do `due`. |
+| `as_row()` | dict | Flat, JSON-safe row (dates ISO): id, title, author, isbn, bib_id, state, is_open, key_date, start, end, checkout_date, due_date, days_until_due, days_overdue, renewals_left, can_renew, renewals_used, loaning_branch, returned_on, placed_date, status_text, status_date, position, queue_length, pickup_location, pickup_by, ready_on, expiration_date, outcome, estimated_ready, estimated_earliest, estimated_latest, estimate_method, copies_on_shelf, copies_checked_out, current_requests. → sensor `books` attributes, action responses, Markdown tables. |
+| `as_of` | date | The `today` the view was built for. |
+| `title`, `author`, `isbn`, `bib_id` | str / None | |
+| `summary` (property) | str | `"Title / Author"` → calendar summary |
+| `state` | `JourneyState` | enum sensor state |
+| `start`, `end` | date (**inclusive**) | Calendar: all-day, `end` must be `journey.end + 1 day` (HA end is exclusive) |
+| `is_open` | bool | still on the account |
+| `description()` | str | calendar description (see §3 rules) |
+| `stages()` | `list[Stage]` | per-stage spans for calendar option B |
+| `timeline` | `list[Step]` | dated steps (`on`, `kind: StepKind`, `text`, `status`) for option C |
+| `projection` | `Projection \| None` | estimated ready date (waiting requests) |
+| `request`, `loan` | `Request` / `Loan` records | attributes: position, copy_counts, due_date, renewals_left, checkout_date, … |
+| `wait_days`, `shelf_days`, `kept_days` | int / None | metrics |
+
+`Stage(state, start, end (inclusive), text, is_current)`.
+
+`JourneyState`: `waiting, copy_found, in_transit, suspended, ready, checked_out,
+overdue, returned, cancelled, expired, unclaimed, not_supplied, removed`.
+A request the catalog still lists after it ended (cancelled requests stay ~14 days)
+has the ended state (e.g. `cancelled`) while `is_open` is still True; it leaves the
+`requested()` view when the catalog stops listing it.
+`WAITING_STATES` (importable from `polaris_powerpac.tracker`) =
+`{waiting, copy_found, in_transit, suspended}`.
+
+### 6.6 Projection (estimated ready date)
+
+`Projection(estimated_date: date, days_until: int, earliest: date, latest: date,
+method: ProjectionMethod)`; methods: `actual, in_transit, pending,
+available_now, observed_rate, model`.
+
+* Held → actual date. Shipped → +2 d (1–4). Copy found → +4 d (2–7). Immediately.
+* Waiting in line → `None` for the first 7 days; then:
+  * enough copies on shelf → `available_now`;
+  * position has moved → `observed_rate` (positions/day since first seen);
+  * else `model`: `(position − on shelf) ÷ checked-out copies × loan period + 5`,
+    anchored to the date position last changed; slides later if passed.
+* Recomputed on every `journeys()` call from persisted inputs ⇒ restarts don't
+  reset it; the 7-day window counts calendar days.
+
+### 6.7 Metrics
+
+`summary(tracker, today, since=None) -> Metrics` — all `int`/`float`/`date`/None:
+`checked_out, overdue, requests_waiting, requests_ready, books_returned,
+requests_fulfilled, requests_ended_unfilled, avg_wait_days, median_wait_days,
+avg_shelf_days, avg_kept_days, median_kept_days, on_time_percent,
+renewals_per_book, next_due_date, next_ready_estimate`.
+
+### 6.8 Events
+
+`Event(type: EventType, on: date, record_id: str, title: str, data: dict)`; `data`
+is JSON-safe (dates as ISO strings). Types:
+`checked_out, renewed, due_date_changed, due_soon, became_overdue, returned,
+return_reverted, request_placed, request_status_changed, request_ready,
+request_fulfilled, request_cancelled, request_expired, request_unclaimed,
+request_not_supplied, request_removed`.
+
+### 6.9 Copy breakdown
+
+`CopyCounts(total, available, checked_out, held, in_transit, on_order,
+in_processing, missing, other, labels)`, `.circulating`, `.as_dict()`,
+`.summary()` → `"87 copies: 63 checked out, 11 held, 7 in transit, 6 on order"`.
+Stored per waiting request as `request.copy_counts` (dict). `CopyStatus` enum:
+`available, checked_out, held, in_transit, on_order, in_processing, missing, other`
+("Shelving Cart" counts as available).
+
+---
+
+## 7. Recommended integration design
+
+### 7.1 File layout
+
+```
+custom_components/polaris_powerpac/
+  __init__.py          # setup/unload/remove entry, register actions (async_setup)
+  todo.py              # "Checked out" and "Requested" read-only To-do lists
+  manifest.json
+  const.py             # DOMAIN, defaults, option keys
+  config_flow.py       # user step, reauth, options flow
+  coordinator.py       # DataUpdateCoordinator: run_check + Store + events
+  entity.py            # base CoordinatorEntity with device_info
+  sensor.py            # summary sensors (+ optional per-book)
+  calendar.py          # journeys calendar
+  diagnostics.py       # redacted dump
+  services.yaml        # get_copy_status action schema
+  strings.json
+  translations/en.json
+hacs.json              # if distributing via HACS
+```
+
+### 7.2 manifest.json
+
+```json
+{
+  "domain": "polaris_powerpac",
+  "name": "Polaris PowerPAC Library",
+  "codeowners": ["@<user>"],
+  "config_flow": true,
+  "documentation": "<repo url>",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "<repo url>/issues",
+  "requirements": ["polaris-powerpac==0.9.0"],
+  "version": "0.1.0"
+}
+```
+
+`version` is mandatory for custom integrations. Pin the library exactly.
+
+### 7.3 Config flow
+
+**User step** fields: catalog URL (any page of the catalog, or the library
+homepage), library card number, PIN (`password` selector).
+
+1. `normalize_catalog_url(url)` → `ValueError` → `invalid_url`.
+2. `client = PolarisClient(url, card, pin, session=async_create_clientsession(hass))`
+3. `await client.verify_catalog()` → `not_catalog` / `cannot_connect`.
+4. If `client.ctx is None`: show error/warning `missing_library_code`
+   ("Use a link copied from your library's catalog so it includes `ctx=`"); or
+   allow continue with a description that "current requests" won't be available.
+5. `await client.login()` → `invalid_auth` (show the catalog's message via
+   description placeholder; it includes "attempt N of 5").
+6. Store `data = {url: client.base_url + ctx, card, pin}`; title = library name /
+   user label.
+7. `unique_id`: e.g. `f"{host}:{sha256(card)[:16]}"`; `_abort_if_unique_id_configured()`.
+
+**Re-auth** (`async_step_reauth` / `reauth_confirm`): ask for PIN (and card),
+validate with `login()`, `async_update_reload_and_abort`.
+
+**Options flow:**
+* `status_overrides` — UI as label → state pairs; offer `HoldStatus` values
+  (`active, pending, in_transit, ready, inactive, …`). For this user:
+  `Active → pending`. (Possibly a simple text field `Active=pending, …`.)
+* update interval (hours) — UNDECIDED default.
+* due-soon days (default 2) → `Tracker(due_soon_days=…)`.
+* retention of finished journeys — UNDECIDED.
+* (optional) per-book entities on/off, calendar mode A/B/C.
+
+### 7.4 Setup, coordinator, storage
+
+```python
+# __init__.py (sketch)
+async def async_setup_entry(hass, entry):
+    session = async_create_clientsession(hass)
+    client = PolarisClient(entry.data[CONF_URL], entry.data[CONF_CARD], entry.data[CONF_PIN],
+                           session=session, status_overrides=entry.options.get("status_overrides"))
+    store = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}")
+    coordinator = PolarisCoordinator(hass, entry, client, store)
+    await coordinator.async_load()                 # Tracker.from_dict(await store.async_load())
+    await coordinator.async_config_entry_first_refresh()
+    entry.runtime_data = coordinator
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    entry.async_on_unload(entry.add_update_listener(_reload_on_options_change))
+    return True
+
+async def async_unload_entry(hass, entry):
+    ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if ok:
+        await entry.runtime_data.client.logout()   # optional, polite
+    return ok
+
+async def async_remove_entry(hass, entry):
+    await Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}").async_remove()
+```
+
+```python
+# coordinator.py (sketch)
+async def _async_update_data(self):
+    today = dt_util.now().date()
+    try:
+        result = await run_check(self.client, self.tracker, today)
+    except PolarisAuthError as err:
+        raise ConfigEntryAuthFailed(str(err)) from err
+    except PolarisError as err:
+        raise UpdateFailed(str(err)) from err
+    self.store.async_delay_save(self.tracker.to_dict, 10)   # or await async_save
+    for ev in result.events:
+        self.hass.bus.async_fire(f"{DOMAIN}_{ev.type}", {
+            "config_entry_id": self.config_entry.entry_id,
+            "record_id": ev.record_id, "title": ev.title, "on": ev.on.isoformat(), **ev.data})
+    if retention := self.options.retention_days:
+        self.tracker.prune(today - timedelta(days=retention))
+    return PolarisData(journeys=self.tracker.journeys(today),
+                       checked_out=self.tracker.checked_out(today),
+                       requested=self.tracker.requested(today),
+                       recently_finished=self.tracker.recently_finished(today, days=30),
+                       metrics=summary(self.tracker, today), result=result)
+```
+
+* Store: `Store(hass, 1, f"{DOMAIN}.{entry_id}")`; the tracker's own
+  `to_dict()["version"]` is 1 too. Add a migration hook if formats change.
+* First refresh failing with auth → `ConfigEntryAuthFailed` triggers re-auth;
+  with connection → `ConfigEntryNotReady` (coordinator handles this).
+* `update_interval` from options (UNDECIDED default).
+* Keep one `PolarisClient` per entry for the entry's lifetime (session cookie
+  reuse avoids logins).
+
+### 7.5 Checked out / Requested lists — two To-do list entities (RECOMMENDED, agreed)
+
+The user wants the integration organised by **Checked out** and **Requested**,
+each listing the books with status, dates and forecast dates, without many
+entities. HA's `todo` platform fits: list UI, due dates, sorting, built in.
+
+| Entity | Items from | Item `due` | Item `summary` | Item `description` |
+|---|---|---|---|---|
+| `todo.<entry>_checked_out` ("Checked out") | `tracker.checked_out(today)` | `journey.key_date` (due date) | `journey.summary`, prefix e.g. "Overdue: " when `state == overdue` | e.g. "Checked out Dec 2 at Main Library · 10 renewals left · 1 waiting" built from `as_row()` (checkout_date, loaning_branch, renewals_left/can_renew, current_requests, days_overdue) |
+| `todo.<entry>_requested` ("Requested") | `tracker.requested(today)` | `journey.key_date` (pick-up-by when ready, else estimated ready; None during the first week) | `journey.summary` + translated state, e.g. "…: waiting (56 of 56)", "…: ready" | `journey.description()` (already the simplified waiting / ready text) |
+
+* `uid = journey.id`; `status = TodoItemStatus.NEEDS_ACTION` for open items.
+* Optional: show `tracker.recently_finished(today, days=N)` as
+  `TodoItemStatus.COMPLETED` items (returned books in Checked out; cancelled /
+  expired / fulfilled requests in Requested) — a free "recently finished" section.
+* **Read-only**: `_attr_supported_features = TodoListEntityFeature(0)` (no create /
+  update / delete), so users can't edit or tick items. (Check current HA
+  `TodoListEntityFeature` flags; `SET_DUE_DATE_ON_ITEM` / `SET_DESCRIPTION_ON_ITEM`
+  only matter for editing.)
+* `todo_items` is a property recomputed from coordinator data on each update.
+* Due dates are `date` objects (all-day).
+
+Sketch:
+
+```python
+class BooksTodoList(PolarisEntity, TodoListEntity):
+    _attr_supported_features = TodoListEntityFeature(0)
+
+    def __init__(self, coordinator, kind: str):   # "checked_out" | "requested"
+        super().__init__(coordinator)
+        self._kind = kind
+        self._attr_translation_key = kind
+        self._attr_unique_id = f"{coordinator.config_entry.entry_id}_{kind}"
+
+    @property
+    def todo_items(self) -> list[TodoItem]:
+        data = self.coordinator.data
+        journeys = data.checked_out if self._kind == "checked_out" else data.requested
+        items = [TodoItem(uid=j.id, summary=_summary(j), due=j.key_date,
+                          description=_description(j, self._kind),
+                          status=TodoItemStatus.NEEDS_ACTION) for j in journeys]
+        items += [TodoItem(uid=j.id, summary=j.summary, due=j.end, description=...,
+                           status=TodoItemStatus.COMPLETED)
+                  for j in data.recently_finished if _belongs(j, self._kind)]
+        return items
+```
+
+where the coordinator's data includes
+`checked_out=tracker.checked_out(today)`, `requested=tracker.requested(today)`,
+`recently_finished=tracker.recently_finished(today, days=N)`.
+
+**Alternative / complement — table in a Markdown card:** two count sensors
+(`sensor.<entry>_checked_out`, `sensor.<entry>_requested`) with an attribute
+`books: [journey.as_row() for j in …]` (≈1 KB per book, well under the 16 KB
+attribute limit for ~10 books; trim keys if lists get long). Dashboard:
+
+```jinja
+| Book | Status | Date |
+|---|---|---|
+{% for b in state_attr('sensor.polaris_powerpac_requested', 'books') -%}
+| {{ b.title }} | {{ b.status_text or b.state }} | {{ b.key_date or 'estimating…' }} |
+{% endfor %}
+```
+
+Consider excluding the `books` attribute from the recorder
+(`_unrecorded_attributes = frozenset({"books"})`) to avoid bloating history.
+
+### 7.5b Other entities
+
+Use `has_entity_name=True`, `translation_key`, `unique_id=f"{entry_id}_{key}"`,
+one device per config entry:
+`DeviceInfo(identifiers={(DOMAIN, entry_id)}, name=<entry title>,
+manufacturer="Clarivate", model="Polaris PowerPAC", entry_type=DeviceEntryType.SERVICE,
+configuration_url=<catalog base url>)`.
+
+**Summary sensors (recommended)** from `summary()`:
+
+| Key | Value | Device class / unit / state class |
+|---|---|---|
+| `checked_out` | int (+ optional `books` attribute, see §7.5) | – / – / measurement |
+| `overdue` | int | measurement |
+| `requests_waiting` | int (+ optional `books` attribute for the Requested list) | measurement |
+| `requests_ready` | int | measurement |
+| `next_due_date` | date | `date` (attributes: title, can_renew, renewals_left) |
+| `next_ready_estimate` | date | `date` (attributes: title, position, method, earliest, latest, copy counts) |
+| `avg_wait_days` | float | `duration`, `d`, measurement |
+| `avg_kept_days` | float | `duration`, `d`, measurement |
+| `on_time_percent` | float | `%`, measurement |
+| `books_returned` | int | `total_increasing` (careful if prune lowers it → prefer `measurement`) |
+
+**Per-book entities (optional, UNDECIDED; user OK with 1–2 per book):**
+
+* Status: `SensorDeviceClass.ENUM`, `options=[s.value for s in JourneyState]`,
+  state `journey.state`, `unique_id=f"{entry_id}_{journey.id}_status"`.
+* Estimated ready (waiting only): `SensorDeviceClass.DATE`,
+  `journey.projection.estimated_date`; attributes earliest/latest/method/position.
+* Create for open journeys; remove from the entity registry when a journey
+  closes (or keep until pruned — decide). History graph only covers recorder
+  retention (10 days default).
+* Use `async_add_entities` dynamically from a coordinator listener when new
+  journeys appear.
+
+Keep attributes small (recorder skips attributes > 16 KB). Never put whole
+timelines or all journeys into one entity's attributes.
+
+### 7.6 Calendar
+
+`CalendarEntity` named e.g. "Books". Implement `event` (current/next) and
+`async_get_events(hass, start, end)` from `coordinator.data.journeys` (served from
+the Store-backed tracker, so not limited by recorder retention).
+
+* **A (current):** one `CalendarEvent` per journey:
+  `start=j.start`, `end=j.end + timedelta(days=1)`, `summary=j.summary`,
+  `description=j.description()`, `uid=j.id`, `location=pickup/loaning branch`.
+* **B:** one per `j.stages()` item, summary e.g. `f"{j.title}: {stage.state}"`
+  (translate), `description=stage.text`, `uid=f"{j.id}_{i}"`.
+* **C:** A plus one-day events from `j.timeline` (`step.text`).
+
+All-day events: `date` objects; HA end date is **exclusive**.
+
+### 7.7 Actions (services)
+
+Register in `async_setup` (not per entry), with `SupportsResponse.ONLY`:
+
+* `polaris_powerpac.get_copy_status` — fields: `config_entry_id`, `bib_id`
+  (or pick a book on the account). Returns
+  `{"title", "author", "isbn", "copies": CopyCounts.as_dict(), "labels", "branches": [...],
+  "current_requests"}` via `client.get_copy_status(bib_id)`. Public; 2 requests.
+* Optional: `polaris_powerpac.refresh` (request a coordinator refresh; rate-limit).
+
+Not implemented in the library (don't add without asking): renew, cancel hold,
+place hold.
+
+### 7.8 Events (bus)
+
+`polaris_powerpac_<EventType>` with `config_entry_id`, `record_id`, `title`,
+`on`, plus `Event.data`. Document them for automations
+("notify when `polaris_powerpac_request_ready`"). Logbook entries optional
+(`logbook.py` describing these events).
+
+### 7.9 Diagnostics
+
+`async_get_config_entry_diagnostics`: entry data/options redacted
+(`async_redact_data` on card, PIN, URL), `tracker.to_dict()` (titles are the
+user's reading list — acceptable for diagnostics but mention it), last
+`CheckResult` warnings, library version.
+
+### 7.10 Repairs (optional)
+
+Issue when `client.ctx is None` ("Current requests unavailable — use a catalog
+link with ctx"). Issue when repeated `PolarisParseError` (layout change).
+
+---
+
+## 8. HA best-practice checklist
+
+* [ ] All I/O async; library parses in a thread already; no blocking calls in
+      the loop (`Store`, not raw file I/O).
+* [ ] `entry.runtime_data` for per-entry objects (not `hass.data`).
+* [ ] `async_create_clientsession(hass)` per entry.
+* [ ] `DataUpdateCoordinator`; entities are `CoordinatorEntity`; no per-entity polling.
+* [ ] `ConfigEntryAuthFailed` → re-auth flow; never loop on bad credentials.
+* [ ] `has_entity_name`, `translation_key`, `unique_id`, device per entry.
+* [ ] Enum sensors declare `options`; date sensors return `date`; durations
+      `UnitOfTime.DAYS`.
+* [ ] Credentials only in `entry.data`; redacted in diagnostics and never logged.
+* [ ] Store: versioned, keyed by entry id, removed in `async_remove_entry`.
+* [ ] Actions registered in `async_setup`, with schemas and `services.yaml`/translations.
+* [ ] `strings.json` for config/options/reauth/errors/entities/services.
+* [ ] Unload cleans up (platforms, listeners, optional `logout()`).
+* [ ] Tests with `pytest-homeassistant-custom-component`.
+
+---
+
+## 9. Testing the integration
+
+* Mock `PolarisClient` (or patch `run_check`) — don't hit the network in tests.
+  Reuse the library's anonymised fixtures (`/workspace/polaris-powerpac/tests/fixtures/`)
+  or build `Account`/`Checkout`/`Hold`/`TitleInfo` objects directly
+  (see `tests/test_check.py` `StubClient`, `tests/test_tracker.py`).
+* Config flow tests: success, invalid_url, not_catalog, cannot_connect,
+  invalid_auth (no retry), missing ctx, duplicate unique_id, reauth.
+* Coordinator: auth error → re-auth; connection/parse error → UpdateFailed and
+  tracker unchanged; events fired; Store saved.
+* Calendar: inclusive→exclusive end conversion; option B stages.
+* To-do lists: items/order/due dates from `checked_out()` / `requested()`;
+  read-only (no supported features); completed items from `recently_finished()`.
+* Real-account testing is done **by the user** in a throwaway HA or container;
+  the agent never uses the credentials.
+
+---
+
+## 10. Known limitations / risks
+
+* Only tested against one library's catalog (Polaris 8.1). Parsers use
+  header names and labels; other PowerPAC sites may need tweaks.
+* Long lists might paginate (untested); parser refuses paged pages (check fails
+  rather than recording false returns).
+* "Returned" date is accurate to the check interval; returned vs. lost vs.
+  claimed-returned isn't distinguishable.
+* Status changes between checks are collapsed (e.g. found→shipped→held in a day).
+* Estimates are estimates; `copy_counts` only fetched for holds still in line.
+* E-content (OverDrive/Libby) not supported.
+
+---
+
+## 11. Before the integration can install the library
+
+1. Publish `polaris-powerpac` to PyPI (`uv build && uv publish`, or GitHub Actions
+   trusted publishing). Package name `polaris-powerpac`, import `polaris_powerpac`.
+2. Pin `requirements: ["polaris-powerpac==<version>"]` in `manifest.json`.
+3. For local development before publishing: install the wheel into the HA dev
+   environment (`pip install /workspace/polaris-powerpac/dist/*.whl`) or a git URL
+   requirement temporarily (not acceptable long-term).
+
+---
+
+## 12. Glossary
+
+| Term | Meaning |
+|---|---|
+| PowerPAC | Polaris's public catalog / patron website |
+| ctx | catalog context `org.lang.x.x.x`; selects the member library |
+| bib / cn | title record number (`cn=` in links) |
+| RecID / item_id | a physical copy's record id |
+| ReqID / hold_id | a request's id |
+| Journey | one book's lifecycle: request → loan → return |
+| Stage | a span of a journey in one state |
+| Step | a dated event in a journey's timeline |
+| Projection | estimated ready date for a request |
+| Check | one poll of the account (`run_check`) |
