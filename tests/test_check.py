@@ -23,9 +23,11 @@ TODAY = date(2027, 1, 10)
 
 
 class StubClient:
-    def __init__(self, n_items=2, fail_details=(), fail_titles=None, fail_account=None):
+    def __init__(self, n_items=2, fail_details=(), fail_titles=None, fail_account=None,
+                 fail_requests=None):
         self.n_items, self.fail_details = n_items, set(fail_details)
         self.fail_titles, self.fail_account = fail_titles, fail_account
+        self.fail_requests = fail_requests
         self.calls: list[str] = []
 
     async def get_account(self):
@@ -46,6 +48,8 @@ class StubClient:
 
     async def get_request_details(self, h):
         self.calls.append("request")
+        if self.fail_requests:
+            raise self.fail_requests
         return RequestDetails(placed_date=date(2027, 1, 2))
 
     async def get_titles(self, ids, copy_details_for=()):
@@ -109,3 +113,27 @@ async def test_auth_errors_always_propagate():
             raise PolarisAuthError("PIN incorrect")
     with pytest.raises(PolarisAuthError):
         await run_check(AuthFailsOnDetails(), Tracker(), TODAY)
+
+
+async def test_failed_request_details_are_skipped_with_a_warning():
+    t, c = Tracker(), StubClient(fail_requests=PolarisConnectionError("boom"))
+    r = await run_check(c, t, TODAY)
+    assert r.details_fetched == 2 and r.details_pending == 1
+    assert "Request details" in r.warnings[0] and len(t.open_requests) == 1
+
+
+async def test_auth_error_in_request_details_propagates():
+    with pytest.raises(PolarisAuthError):
+        await run_check(StubClient(fail_requests=PolarisAuthError("PIN")), Tracker(), TODAY)
+
+
+async def test_auth_error_in_title_search_propagates():
+    with pytest.raises(PolarisAuthError):
+        await run_check(StubClient(fail_titles=PolarisAuthError("PIN")), Tracker(), TODAY)
+
+
+async def test_titles_can_be_skipped_and_zero_budget_defers_all_details():
+    t, c = Tracker(), StubClient()
+    r = await run_check(c, t, TODAY, fetch_titles=False, max_details_per_check=0)
+    assert "titles" not in c.calls and r.details_fetched == 0 and r.details_pending == 3
+    assert len(r.events) == 3                    # still tracked without any details

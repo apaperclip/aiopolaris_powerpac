@@ -100,6 +100,27 @@ Everything exposed is HA-friendly: `int`, `float`, `date`, `StrEnum`
 * `logout()` ends the session on the server (optional, e.g. on unload).
 * HTML parsing runs off the event loop (`parse_in_thread=True`).
 
+## Development
+
+```bash
+uv sync
+uv run pytest            # 270+ tests, fails below 95% coverage (branch coverage; currently 100%)
+uv run mypy              # strict
+uv run ruff check src tests
+```
+
+The tests include end-to-end runs against a fake PowerPAC site
+(`tests/fake_catalog.py`, built from anonymised pages in `tests/fixtures/`): login,
+session expiry, details pages in every URL style, batched title search, failures
+and timeouts, secrets never logged, session injection, request pacing.
+
+Home Assistant library rules covered by tests (`tests/test_quality.py`, `tests/test_e2e.py`):
+async-only I/O with no blocking calls, injected `aiohttp` session never closed by the
+client, strict typing with `py.typed`, minimal dependencies (`aiohttp`, `beautifulsoup4`),
+distinct error types for mapping to `ConfigEntryAuthFailed` / `UpdateFailed`,
+JSON-safe events and state (including state saved by older/newer versions), and
+no credentials in logs, reprs or saved state.
+
 ## CLI
 
 ```bash

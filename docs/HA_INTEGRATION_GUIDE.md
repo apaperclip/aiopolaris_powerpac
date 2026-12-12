@@ -13,8 +13,9 @@
 * Build a custom integration `custom_components/polaris_powerpac/` (domain
   **`polaris_powerpac`**, display name **"Polaris PowerPAC Library"**).
 * All scraping, parsing, lifecycle tracking, estimates and metrics already live in
-  the library `polaris_powerpac` (repo: `/workspace/polaris-powerpac`, v0.9.0,
-  145 passing tests). **The integration must not scrape or parse HTML itself.**
+  the library `polaris_powerpac` (repo: `/workspace/polaris-powerpac`, v0.9.1,
+  274 passing tests, 100% branch coverage, mypy strict). **The integration must not
+  scrape or parse HTML itself.**
 * One coordinator update = `await run_check(client, tracker, today)`, then
   `store.async_save(tracker.to_dict())`, then fire events. That's it.
 * **Organise by "Checked out" and "Requested"** using **two read-only To-do list
@@ -35,7 +36,7 @@
 |---|---|
 | Library source | `/workspace/polaris-powerpac/src/polaris_powerpac/` |
 | Library tests | `/workspace/polaris-powerpac/tests/` (`uv run pytest -q`) |
-| Library version | `0.9.0` (`pyproject.toml`) |
+| Library version | `0.9.1` (`pyproject.toml`) |
 | PyPI | **Not published yet** (package name `polaris-powerpac`). Needed before `manifest.json` `requirements` can resolve. See §11. |
 | Integration | **Not started.** Create it in a new repo/folder (suggested `/workspace/ha-polaris-powerpac/`). |
 | User run instructions | `/workspace/polaris-powerpac/RUN_LOCALLY.md` (throwaway Docker container) |
@@ -203,7 +204,7 @@ No row positions or session values ⇒ safe identities across checks.
 
 ---
 
-## 6. Library API reference (v0.9.0)
+## 6. Library API reference (v0.9.1)
 
 Import everything from `polaris_powerpac`. Python ≥ 3.12. Dependencies:
 `aiohttp>=3.9`, `beautifulsoup4>=4.12`. Ships `py.typed`; mypy clean.
@@ -401,7 +402,7 @@ hacs.json              # if distributing via HACS
   "integration_type": "service",
   "iot_class": "cloud_polling",
   "issue_tracker": "<repo url>/issues",
-  "requirements": ["polaris-powerpac==0.9.0"],
+  "requirements": ["polaris-powerpac==0.9.1"],
   "version": "0.1.0"
 }
 ```
@@ -671,6 +672,29 @@ link with ctx"). Issue when repeated `PolarisParseError` (layout change).
 ---
 
 ## 9. Testing the integration
+
+### 9.0 Library quality gates (already in place; keep them green)
+
+`uv run pytest` (95% coverage gate, currently 100% incl. branches, random test order),
+`uv run mypy` (strict, run **inside the project env** so bs4 types are real; `uvx mypy`
+treats bs4 as `Any` and hides errors), `uv run ruff check src tests`.
+HA quality-scale rules that concern the library and how they are tested:
+
+| Rule | Where |
+|---|---|
+| async-dependency (no blocking I/O) | `tests/test_quality.py` (AST scan, coroutine checks), `test_e2e.py::test_parsing_runs_in_a_worker_thread_by_default` |
+| inject-websession | `test_e2e.py::test_injected_session_is_used_and_never_closed` |
+| strict-typing | `py.typed`, `mypy` strict config in `pyproject.toml` |
+| dependency-transparency | still open: publish to PyPI from CI from a public repo (§11) |
+| stable errors for flows/coordinator | `test_quality.py::test_error_types_are_distinct_so_ha_can_map_them` |
+| no secrets in logs/state | `test_e2e.py::test_secrets_never_appear_in_logs_or_errors`, `test_quality.py` |
+| state compatibility across versions | `tests/test_tracker_edges.py` (unknown/missing fields) |
+
+`tests/fake_catalog.py` is a reusable fake PowerPAC site (aiohttp) if the integration
+wants end-to-end tests against the real `PolarisClient`; for unit tests prefer
+mocking `PolarisClient` / `run_check`.
+
+### 9.1 Integration tests
 
 * Mock `PolarisClient` (or patch `run_check`) — don't hit the network in tests.
   Reuse the library's anonymised fixtures (`/workspace/polaris-powerpac/tests/fixtures/`)

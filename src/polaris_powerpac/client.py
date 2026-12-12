@@ -6,8 +6,9 @@ import asyncio
 import logging
 import time
 from importlib.metadata import PackageNotFoundError, version
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from types import TracebackType
+from typing import Any, TypeVar
 
 import aiohttp
 from yarl import URL
@@ -17,20 +18,23 @@ from .exceptions import PolarisAuthError, PolarisConnectionError, PolarisNotCata
 from .models import Account, Checkout, Hold, HoldStatus, ItemDetails, RequestDetails, TitleInfo
 
 _LOGGER = logging.getLogger(__name__)
+_T = TypeVar("_T")
 
 
 _USER_FIELD = "ctl00$BodyMainContent$textboxBarcodeUsername"
 _PASS_FIELD = "ctl00$BodyMainContent$textboxPassword"
 _SUBMIT_FIELD = "ctl00$BodyMainContent$buttonSubmit"
 
-try:
-    _VERSION = version("polaris-powerpac")
-except PackageNotFoundError:  # running from a source tree
-    _VERSION = "dev"
+def _library_version() -> str:
+    try:
+        return version("polaris-powerpac")
+    except PackageNotFoundError:  # running from a source tree
+        return "dev"
+
 
 # Identify honestly: a personal account tool, not a browser.
 _HEADERS = {
-    "User-Agent": f"polaris-powerpac/{_VERSION} (personal library account sync; Home Assistant)",
+    "User-Agent": f"polaris-powerpac/{_library_version()} (personal library account sync; Home Assistant)",
     "Accept": "text/html,application/xhtml+xml",
 }
 
@@ -166,14 +170,14 @@ class PolarisClient:
         url = self._base.join(URL(path))
         return url.update_query(ctx=self._ctx) if self._ctx else url
 
-    async def _parse(self, fn, *args):
+    async def _parse(self, fn: Callable[..., _T], *args: Any) -> _T:
         if self._parse_in_thread:
             return await asyncio.to_thread(fn, *args)
         return fn(*args)
 
     # -- HTTP -------------------------------------------------------------- #
 
-    async def _request(self, method: str, url: URL, **kw) -> tuple[URL, str]:
+    async def _request(self, method: str, url: URL, **kw: Any) -> tuple[URL, str]:
         session = self._get_session()
         wait = self._last_request + self._request_interval - time.monotonic()
         if wait > 0:

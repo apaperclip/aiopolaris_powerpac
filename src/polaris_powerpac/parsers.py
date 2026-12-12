@@ -8,6 +8,7 @@ presence vary between libraries and versions, so columns are located by
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from datetime import date
 
 from bs4 import BeautifulSoup, Tag
@@ -92,6 +93,7 @@ _STATUS_MAP = [
     ("held", HoldStatus.READY),
     ("ready", HoldStatus.READY),
     ("pickup", HoldStatus.READY),
+    ("pick up", HoldStatus.READY),
     ("unclaimed", HoldStatus.UNCLAIMED),
     ("inactive", HoldStatus.INACTIVE),
     ("suspend", HoldStatus.INACTIVE),
@@ -172,7 +174,7 @@ def find_catalog_link(html: str, page_url: str) -> str | None:
     soup = BeautifulSoup(html, "html.parser")
     candidates = []
     for a in soup.find_all("a", href=True):
-        href = urljoin(page_url, a["href"].strip())
+        href = urljoin(page_url, str(a["href"]).strip())
         low = href.lower()
         if not low.startswith(("http://", "https://")) or "/polaris/" not in low:
             continue
@@ -180,7 +182,7 @@ def find_catalog_link(html: str, page_url: str) -> str | None:
         candidates.append((score, href))
     if not candidates:
         return None
-    return max(candidates, key=lambda c: c[0])[1]
+    return str(max(candidates, key=lambda c: c[0])[1])
 
 
 def login_error_message(html: str) -> str | None:
@@ -197,7 +199,7 @@ def hidden_form_fields(html: str) -> dict[str, str]:
     soup = BeautifulSoup(html, "html.parser")
     form = soup.find("form", id="formMain") or soup
     return {
-        inp["name"]: inp.get("value", "")
+        str(inp["name"]): str(inp.get("value") or "")
         for inp in form.find_all("input", type="hidden")
         if inp.get("name")
     }
@@ -223,7 +225,7 @@ def _map_headers(headers: list[str], spec: list[tuple[str, str]]) -> dict[int, s
 def _find_grid(
     soup: BeautifulSoup, spec: list[tuple[str, str]], required: set[str]
 ) -> tuple[dict[int, str], list[list[Tag]], Tag, list[str]] | None:
-    best = None
+    best: tuple[int, dict[int, str], list[list[Tag]], Tag, list[str]] | None = None
     for table in soup.find_all("table"):
         rows = [r for r in table.find_all("tr") if r.find_parent("table") is table]
         if not rows:
@@ -233,11 +235,11 @@ def _find_grid(
         mapping = _map_headers(headers, spec)
         if not required <= set(mapping.values()):
             continue
-        body = []
+        body: list[list[Tag]] = []
         for r in rows:
             if r is header_row:
                 continue
-            cells = r.find_all(["td", "th"], recursive=False)
+            cells = list(r.find_all(["td", "th"], recursive=False))
             if len(cells) == len(headers) and _text(r):
                 body.append(cells)
         score = len(mapping)
@@ -302,7 +304,7 @@ def _cover(cells: list[Tag]) -> str | None:
     for c in cells:
         img = c.find("img", src=re.compile(r"syndetics|cover|jacket", re.I))
         if img:
-            return img["src"]
+            return str(img["src"])
     return None
 
 
@@ -361,7 +363,7 @@ def _row_id(cells: list[Tag]) -> str | None:
     for c in cells:
         cb = c.find("input", type="checkbox")
         if cb and cb.get("value") not in (None, "", "on"):
-            return cb["value"]
+            return str(cb["value"])
     return None
 
 
@@ -635,10 +637,13 @@ def parse_availability(html: str) -> list[BranchAvailability]:
         out.append(BranchAvailability(name=name, available=int(m.group(1)), total=int(m.group(2))))
     if not rows:  # unknown markup: fall back to text scan
         text = _text(soup)
+        prev_end = 0
         for m in _AVAIL_RE.finditer(text):
-            before = text[: m.start()].rstrip().rsplit("  ", 1)[-1]
-            out.append(BranchAvailability(name=before[-60:].strip(), available=int(m.group(1)),
+            # the branch name is the text between the previous count and this one
+            name = text[prev_end : m.start()].strip(" -:|,")
+            out.append(BranchAvailability(name=name[-60:], available=int(m.group(1)),
                                           total=int(m.group(2))))
+            prev_end = m.end()
     return out
 
 
@@ -649,11 +654,11 @@ _BOOK_ISBN_RE = re.compile(r"(?:isbn=|novelist-[a-z]+-)(97[89]\d{10}|\d{9}[\dX])
 def _result_block(link: Tag, links: list[Tag]) -> Tag:
     """Largest ancestor of ``link`` that contains no other result link."""
     block = link
-    for parent in link.parents:
-        if parent.name in ("body", "html", "[document]"):
-            break
-        if any(o is not link and parent in o.parents for o in links):
-            break
+    while (
+        (parent := block.parent) is not None
+        and parent.name not in ("body", "html", "[document]")
+        and not any(o is not link and parent in o.parents for o in links)
+    ):
         block = parent
     return block
 
@@ -667,11 +672,11 @@ def parse_search_results(html: str) -> list[TitleInfo]:
     if "POWERPAC-ERROR" in html[:200]:
         raise PolarisParseError(f"Search failed: {html.strip()[:60]}")
     soup = BeautifulSoup(html, "html.parser")
-    links = [a for a in soup.find_all("a", href=_CN_RE) if "title.aspx" in a["href"].lower()]
-    # one link per record: keep the first per cn
+    # one title link per record: keep the first per cn
     seen: dict[str, Tag] = {}
-    for a in links:
-        if m := _CN_RE.search(a["href"]):
+    for a in soup.find_all("a", href=_CN_RE):
+        href = str(a["href"])
+        if (m := _CN_RE.search(href)) and "title.aspx" in href.lower():
             seen.setdefault(m.group(1), a)
     links = list(seen.values())
     out: list[TitleInfo] = []
@@ -690,7 +695,7 @@ def parse_search_results(html: str) -> list[TitleInfo]:
         avail = next((m for k, v in fields.items() if "availab" in k and (m := _OF_RE.search(v))), None)
         requests = next((v for k, v in fields.items() if "request" in k or k.endswith("holds")), None)
         isbns = list(dict.fromkeys(m.group(1).upper() for m in _BOOK_ISBN_RE.finditer(str(block))))
-        pos_m = re.search(r"[?&]pos=(\d+)", link.get("href", ""))
+        pos_m = re.search(r"[?&]pos=(\d+)", str(link.get("href") or ""))
         out.append(TitleInfo(
             bib_id=cn,
             result_pos=pos_m.group(1) if pos_m else None,
@@ -728,7 +733,7 @@ def _label_rows(html: str, what: str) -> tuple[dict[str, str], dict[str, Tag]]:
     return fields, tags
 
 
-def _picker(fields: dict[str, str]):
+def _picker(fields: dict[str, str]) -> Callable[..., str | None]:
     def pick(*keys: str) -> str | None:
         for k in keys:
             for label, v in fields.items():

@@ -256,9 +256,9 @@ _DATE_FIELDS = {"on", "due_date", "checkout_date", "first_seen", "last_seen", "r
                 "last_position_change_on"}
 
 
-def _load(cls, data: dict) -> Any:
+def _load(cls: type[Any], data: dict[str, Any]) -> Any:
     names = {f.name for f in fields(cls)}
-    kw = {}
+    kw: dict[str, Any] = {}
     for k, v in data.items():
         if k not in names:
             continue
@@ -414,7 +414,7 @@ class Journey:
         loan, r, p = self.loan, self.request, self.projection
         days_until_due = (loan.due_date - today).days if loan and loan.due_date else None
         counts = r.copy_counts if r else None
-        return _jsonable({
+        row: dict[str, Any] = _jsonable({
             "id": self.id,
             "title": self.title,
             "author": self.author,
@@ -456,6 +456,7 @@ class Journey:
             "copies_checked_out": counts.get("checked_out") if counts else None,
             "current_requests": (loan.current_requests if loan else r.current_requests if r else None),
         })
+        return row
 
     @property
     def summary(self) -> str:
@@ -603,8 +604,7 @@ def _journey(req: Request | None, loan: Loan | None, today: date,
             state = JourneyState.OVERDUE if overdue else JourneyState.CHECKED_OUT
             end, is_open = max(filter(None, [loan.due_date, today])), True
     else:
-        if req is None:
-            raise ValueError("journey needs a request or a loan")
+        assert req is not None  # guaranteed by the check above
         if req.ended_on:
             state = JourneyState(req.outcome) \
                 if req.outcome and req.outcome in JourneyState._value2member_map_ \
@@ -655,7 +655,7 @@ class Tracker:
 
     # -- persistence ------------------------------------------------------ #
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "version": STATE_VERSION,
             "last_update": _jsonable(self.last_update),
@@ -665,7 +665,7 @@ class Tracker:
         }
 
     @classmethod
-    def from_dict(cls, data: dict | None, **kw) -> Tracker:
+    def from_dict(cls, data: dict[str, Any] | None, **kw: Any) -> Tracker:
         t = cls(**kw)
         if not data:
             return t
@@ -828,7 +828,14 @@ class Tracker:
         self._seq += 1
         return f"{prefix}{self._seq}" + (f"-{ref}" if ref else "")
 
-    def _update_loans(self, account, today, item_details, titles, events) -> dict[str, Loan]:
+    def _update_loans(
+        self,
+        account: Account,
+        today: date,
+        item_details: dict[str, ItemDetails | None],
+        titles: dict[str, TitleInfo],
+        events: list[Event],
+    ) -> dict[str, Loan]:
         seen: set[str] = set()
         new_by_bib: dict[str, Loan] = {}
         for c in account.checkouts:
@@ -952,7 +959,15 @@ class Tracker:
 
     # -- requests --------------------------------------------------------- #
 
-    def _update_requests(self, account, today, request_details, titles, new_loans_by_bib, events):
+    def _update_requests(
+        self,
+        account: Account,
+        today: date,
+        request_details: dict[str, RequestDetails | None],
+        titles: dict[str, TitleInfo],
+        new_loans_by_bib: dict[str, Loan],
+        events: list[Event],
+    ) -> None:
         seen: set[str] = set()
         for h in account.holds:
             key = request_key(h)

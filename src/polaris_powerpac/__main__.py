@@ -13,8 +13,8 @@ import logging
 import os
 from datetime import date
 from importlib.metadata import version
-from typing import Any
 from pathlib import Path
+from typing import Any
 
 from .client import PolarisClient
 from .exceptions import PolarisError
@@ -136,7 +136,7 @@ async def _run(args: argparse.Namespace, url: str, barcode: str, pin: str) -> in
     return 0
 
 
-def main() -> None:
+def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="polaris-powerpac")
     p.add_argument("url", nargs="?", help="any URL from the library's PowerPAC catalog")
     p.add_argument("--ctx", help="override org context (e.g. 3.1033.0.0.1)")
@@ -154,7 +154,11 @@ def main() -> None:
                    help="also look up author, ISBN, copies available and requests per title")
     p.add_argument("-v", "--verbose", action="store_true")
     p.add_argument("--version", action="version", version=f"%(prog)s {version('polaris-powerpac')}")
-    args = p.parse_args()
+    return p
+
+
+def main(argv: list[str] | None = None) -> None:
+    args = build_parser().parse_args(argv)
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.WARNING)
     url = args.url or os.environ.get("POLARIS_URL") or input("Catalog URL: ")
     barcode = os.environ.get("POLARIS_BARCODE") or input("Library card number: ")
