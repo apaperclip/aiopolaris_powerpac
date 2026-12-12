@@ -2,18 +2,18 @@
 
 Run these in your own host terminal, not through the coding agent.
 
-## 1. On the host, go to the folder containing `polaris-powerpac`
+## 1. On the host, go to the folder containing `aiopolaris-powerpac`
 
 ```bash
 cd /path/to/your/workspace      # the folder mounted as /workspace
-ls                              # should show: dockerfile  polaris-powerpac
+ls                              # should show: dockerfile  aiopolaris-powerpac
 ```
 
 ## 2. Start a throwaway container and enter it
 
 ```bash
 docker run --rm -it \
-  -v "$PWD/polaris-powerpac:/app" \
+  -v "$PWD/aiopolaris-powerpac:/app" \
   -w /app \
   python:3.13-slim \
   bash
@@ -53,7 +53,7 @@ exit
 ## 7. On the host, read the files before sharing
 
 ```bash
-less polaris-powerpac/fixtures/itemsout.html polaris-powerpac/fixtures/requests.html
+less aiopolaris-powerpac/fixtures/itemsout.html aiopolaris-powerpac/fixtures/requests.html
 ```
 
 ## Optional: lockout check
@@ -69,5 +69,5 @@ POLARIS_BARCODE=29999000000000 POLARIS_PIN=0000 aiopolaris-powerpac "$POLARIS_UR
 
 ## If something goes wrong
 
-- `fixtures/` owned by root on the host: `sudo chown -R $USER polaris-powerpac/fixtures`
-- `pip install` fails mentioning `.venv`: delete `polaris-powerpac/.venv` and retry
+- `fixtures/` owned by root on the host: `sudo chown -R $USER aiopolaris-powerpac/fixtures`
+- `pip install` fails mentioning `.venv`: delete `aiopolaris-powerpac/.venv` and retry

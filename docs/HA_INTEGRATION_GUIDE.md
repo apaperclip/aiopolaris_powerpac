@@ -13,7 +13,7 @@
 * Build a custom integration `custom_components/polaris_powerpac/` (domain
   **`polaris_powerpac`**, display name **"Polaris PowerPAC Library"**).
 * All scraping, parsing, lifecycle tracking, estimates and metrics already live in
-  the library `aiopolaris_powerpac` (PyPI `aiopolaris-powerpac`; repo: `/workspace/polaris-powerpac`, v0.10.0,
+  the library `aiopolaris_powerpac` (PyPI `aiopolaris-powerpac`; repo: `/workspace/aiopolaris-powerpac`, v0.10.0,
   290 passing tests, 100% branch coverage, mypy strict). **The integration must not
   scrape or parse HTML itself.**
 * One coordinator update = `await run_check(client, tracker, today, scope=…)`, then
@@ -41,14 +41,14 @@
 
 | Item | Location / state |
 |---|---|
-| Library source | `/workspace/polaris-powerpac/src/aiopolaris_powerpac/` |
-| Library tests | `/workspace/polaris-powerpac/tests/` (`uv run pytest -q`) |
+| Library source | `/workspace/aiopolaris-powerpac/src/aiopolaris_powerpac/` |
+| Library tests | `/workspace/aiopolaris-powerpac/tests/` (`uv run pytest -q`) |
 | Library version | `0.10.0` (`pyproject.toml`) |
 | PyPI | **Not published yet** (package name `aiopolaris-powerpac`). Needed before `manifest.json` `requirements` can resolve. See §11. |
 | Integration | **Not started.** Create it in a new repo/folder (suggested `/workspace/ha-polaris-powerpac/`). |
-| User run instructions | `/workspace/polaris-powerpac/RUN_LOCALLY.md` (throwaway Docker container) |
-| Library README | `/workspace/polaris-powerpac/README.md` |
-| Real (scrubbed) dumps from the user | `/workspace/polaris-powerpac/fixtures/` — git-ignored, contains the user's reading list. **Do not copy into any repo.** Anonymised versions are in `tests/fixtures/`. |
+| User run instructions | `/workspace/aiopolaris-powerpac/RUN_LOCALLY.md` (throwaway Docker container) |
+| Library README | `/workspace/aiopolaris-powerpac/README.md` |
+| Real (scrubbed) dumps from the user | `/workspace/aiopolaris-powerpac/fixtures/` — git-ignored, contains the user's reading list. **Do not copy into any repo.** Anonymised versions are in `tests/fixtures/`. |
 
 Tooling in the agent container: Python 3.13, `uv`, `git`, `rg`, Node. No `curl`
 (use Python `urllib`). Docker image defined in `/workspace/dockerfile`.
@@ -67,7 +67,7 @@ Tooling in the agent container: Python 3.13, `uv`, `git`, `rg`, Node. No `curl`
    title, availability) are fine, paced, sparingly.
 3. **Multi-line pastes arrive split into separate messages** in the user's
    terminal UI. Ask the user to write output to a file under
-   `/workspace/polaris-powerpac/fixtures/` and tell you when it's safe to read.
+   `/workspace/aiopolaris-powerpac/fixtures/` and tell you when it's safe to read.
 4. **Fixtures:** anything committed must be anonymised (titles, authors, ISBNs,
    barcodes, branch names, request ids replaced). The library's `--dump` already
    scrubs personal data; still let the user review before reading.
@@ -82,7 +82,7 @@ Tooling in the agent container: Python 3.13, `uv`, `git`, `rg`, Node. No `curl`
 | Topic | Decision |
 |---|---|
 | Domain | `polaris_powerpac` (HA loads `custom_components.polaris_powerpac`) |
-| Library name | **`aiopolaris-powerpac`** on PyPI, imported as **`aiopolaris_powerpac`** (renamed from `polaris-powerpac` in 0.10.0, before any release; the `aio` prefix follows HA's convention for asyncio libraries). The CLI is `aiopolaris-powerpac`. The repo folder is still `/workspace/polaris-powerpac`. The integration domain, events, actions and Store keys stay `polaris_powerpac`. |
+| Library name | **`aiopolaris-powerpac`** on PyPI, imported as **`aiopolaris_powerpac`** (renamed from `aiopolaris-powerpac` in 0.10.0, before any release; the `aio` prefix follows HA's convention for asyncio libraries). The CLI is `aiopolaris-powerpac`. The repo folder is `/workspace/aiopolaris-powerpac` (renamed too). The integration domain, events, actions and Store keys stay `polaris_powerpac`. |
 | Display name | `Polaris PowerPAC Library` |
 | Description | Uses the word "library", e.g. "Track your library checkouts, holds and due dates from a Polaris PowerPAC catalog." |
 | Supported catalogs | Polaris **PowerPAC** only (URLs `/polaris/…aspx`). Not Vega, Aspen, BiblioCommons, Mobile PAC. |
@@ -791,7 +791,7 @@ mocking `PolarisClient` / `run_check`.
 ### 9.1 Integration tests
 
 * Mock `PolarisClient` (or patch `run_check`) — don't hit the network in tests.
-  Reuse the library's anonymised fixtures (`/workspace/polaris-powerpac/tests/fixtures/`)
+  Reuse the library's anonymised fixtures (`/workspace/aiopolaris-powerpac/tests/fixtures/`)
   or build `Account`/`Checkout`/`Hold`/`TitleInfo` objects directly
   (see `tests/test_check.py` `StubClient`, `tests/test_tracker.py`).
 * Config flow tests: success, invalid_url, not_catalog, cannot_connect,
@@ -833,7 +833,7 @@ mocking `PolarisClient` / `run_check`.
    trusted publishing). Package name `aiopolaris-powerpac`, import `aiopolaris_powerpac`.
 2. Pin `requirements: ["aiopolaris-powerpac==<version>"]` in `manifest.json`.
 3. For local development before publishing: install the wheel into the HA dev
-   environment (`pip install /workspace/polaris-powerpac/dist/*.whl`) or a git URL
+   environment (`pip install /workspace/aiopolaris-powerpac/dist/*.whl`) or a git URL
    requirement temporarily (not acceptable long-term).
 
 ---
