@@ -121,7 +121,6 @@ Tooling in the agent container: Python 3.13, `uv`, `git`, `rg`, Node. No `curl`
    per status and dates, e.g. `📬 Ready, pick up by Dec 2 · Title` (no per-event
    colours in HA; colours are per calendar entity). User is weighing A vs B
    (B is still one entry per book per day).
-2. Logbook: which entries (§7.8) — under discussion.
 
 Decided since: per-book status sensor (2), keep finished journeys forever (3),
 auto-learning status labels later (4), all optional extras yes (§3).
@@ -735,8 +734,30 @@ place hold.
 
 `polaris_powerpac_<EventType>` with `config_entry_id`, `record_id`, `title`,
 `on`, plus `Event.data`. Document them for automations
-("notify when `polaris_powerpac_request_ready`"). Logbook entries optional
-(`logbook.py` describing these events).
+("notify when `polaris_powerpac_request_ready`").
+
+* **Automations use the bus events**; the logbook is only readable history and
+  triggers nothing. The integration must **not** send notifications itself (HA
+  rule). Optional: ship blueprints ("notify when a library book is ready",
+  "…is due in 2 days").
+
+**Logbook (decided).** The per-book status sensor already logs every status change
+(copy found, in transit, ready, checked out, overdue, returned, cancelled,
+expired, not picked up). To avoid duplicates, `logbook.py`
+(`async_describe_events`) describes **only events that aren't status changes**:
+
+| Event | Logbook text (example) |
+|---|---|
+| `request_placed` | 📚 "Project Hail Mary was requested (position 12 of 40)" (the sensor's creation isn't logged) |
+| `renewed` | 🔁 "…renewed, now due Jan 10" |
+| `due_date_changed` | 📅 "…due date changed to Jan 3" |
+| `due_soon` | ⏰ "…due in 2 days (Dec 20)" (fired once per loan by the daily full check) |
+| `return_reverted` | ↩️ "…shows as checked out again" |
+
+* Not logged: queue position changes (daily noise; visible in calendar, To-do
+  and sensor).
+* Remove a finished book's status sensor at the **next day's** check, not at once,
+  so its final change ("changed to Returned") is recorded first.
 
 ### 7.9 Diagnostics
 
@@ -819,6 +840,34 @@ mocking `PolarisClient` / `run_check`.
   the agent never uses the credentials.
 
 ---
+
+## 9b. Future considerations (revisit with real data)
+
+### "Expected available soon" logbook entry / event (parked by the user)
+
+Idea: a one-time entry when a request still **waiting in line** is projected to be
+ready within ~3 days. Parked until there's experience of how the projections
+compare with when books actually become ready. Notes from the discussion:
+
+* Queue-based estimates include ~5 days library handling (`turnaround_days`), so
+  a book still in line is rarely estimated within 3 days: copies on the shelf
+  → today + ~5; observed rate → ≥ 6 days; the model e.g. position 2, 10 copies
+  out, 21-day loans → ~9 days. The last days are covered by the **copy found**
+  (≈ +4 d) and **in transit** (≈ +2 d) status changes, which are logged already.
+* Options considered: (A) threshold 7 days; (B) **"next in line"** when the
+  position becomes 1 (a fact, not an estimate); (C) both, each once per
+  request; (D) keep 3 days (would rarely fire).
+* If added: a library event `ready_soon` (once per request, only while the status
+  is waiting in line, `Tracker(ready_soon_days=…)`, a stored `ready_soon_on` so it
+  never repeats, also from requests-only checks) plus a logbook description.
+  A draft existed and was reverted, not released.
+* To evaluate: compare what was estimated with the actual `ready_on`. The
+  tracker stores `ready_on` and the estimate's *inputs* (positions and dates,
+  copy counts) but **not past estimates** — they are recalculated on every call.
+  So record snapshots first: e.g. the integration appends `(date, request id,
+  estimated_ready, method, position)` once a day for waiting requests (small;
+  a Store or the diagnostics download), or the library gains an estimate history
+  per request. After a few months, compare error per method and days-ahead.
 
 ## 10. Known limitations / risks
 
