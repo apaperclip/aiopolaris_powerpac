@@ -26,7 +26,7 @@
   book's key date (due date / pick-up-by / estimated ready), the description holds
   status and other dates. Library: `tracker.checked_out()`, `tracker.requested()`,
   `journey.key_date`, `journey.description()`, `journey.as_row()`. See §7.5.
-* Plus a few summary sensors + a calendar + optional 1–2 entities per book.
+* Plus a few summary sensors + a calendar + **one status sensor per book** (decided).
   The user explicitly does **not** want "tens of entities per book".
   Count sensors (`checked_out`, `overdue`, `requests_waiting`, `requests_ready`)
   carry exactly the books they count as a `books` attribute (§7.5b).
@@ -97,7 +97,7 @@ Tooling in the agent container: Python 3.13, `uv`, `git`, `rg`, Node. No `curl`
 | Config entry | **One config entry = one library card** (decided). A family adds the integration once per card; each entry has its own client, login, Store, device and entities. |
 | Card naming | Config entry title (= device name = entity ID prefix) prefilled as the **HA user's name + last 4 digits**, e.g. `Jane ••1234`; user can edit it. When the user already has a card from a **different catalog**, the flow **asks for a library name** and appends it, e.g. `Jane ••1234 Example Library`. No library change needed. Details §7.3 step 6. |
 | Count sensors' book lists | Each count sensor (`checked_out`, `overdue`, `requests_waiting`, `requests_ready`) has a `books` attribute with **exactly the books it counts** (state = `len(books)`). No separate `requested` sensor; the full Requested view is the To-do list. Ended-but-listed requests appear only there. |
-| Entities | 2 To-do lists + few summary sensors + calendar. **1–2 entities per book is acceptable**; tens per book is not. |
+| Entities | 2 To-do lists + few summary sensors + calendar + **one status sensor per book** (decided; the user was OK with 1–2 per book, never tens). |
 | Calendar | One entry **per book** for the whole lifecycle (request → return) — option **A**. User is still weighing per-stage entries (**B**); library supports both (§7.6). |
 | Waiting-book calendar text | Only what affects place in line + estimate (position, copies on shelf / checked out, estimated ready date). |
 | Ready-book calendar text | `Ready for pickup at <branch>` / `Pick up by <date>`. |
@@ -413,13 +413,15 @@ custom_components/polaris_powerpac/
   config_flow.py       # user step, reauth, options flow
   coordinator.py       # DataUpdateCoordinator: run_check + Store + events
   entity.py            # base CoordinatorEntity with device_info
-  sensor.py            # summary sensors (+ optional per-book)
+  sensor.py            # summary sensors + per-book status sensors
   calendar.py          # journeys calendar
   diagnostics.py       # redacted dump
   services.yaml        # get_copy_status action schema
   strings.json
   translations/en.json
-hacs.json              # if distributing via HACS
+hacs.json              # HACS distribution (decided: yes)
+  logbook.py           # describes the non-status events (§7.8, decided)
+  repairs / issues     # missing ctx, repeated parse errors (§7.10, decided)
 ```
 
 ### 7.2 manifest.json
@@ -552,8 +554,6 @@ async def _async_update_data(self):
         self.hass.bus.async_fire(f"{DOMAIN}_{ev.type}", {
             "config_entry_id": self.config_entry.entry_id,
             "record_id": ev.record_id, "title": ev.title, "on": ev.on.isoformat(), **ev.data})
-    if retention := self.options.retention_days:
-        self.tracker.prune(today - timedelta(days=retention))
     return self._build_data(today, result)
 
 def _build_data(self, today, result):
@@ -576,7 +576,8 @@ def _build_data(self, today, result):
   `last_loans_update == today`), don't hit the catalog: build data from the stored
   tracker (`async_config_entry_first_refresh` can call a path that skips
   `run_check`). Otherwise run the full check. Avoids a login per HA restart.
-* A `refresh` action (optional) should respect the same scope rule.
+* The `refresh` action (decided) respects the same scope rule: requests-only if
+  today's full check already ran.
 * Journeys' dates and estimates depend on `today`: also rebuild data (no catalog
   request) just after midnight, e.g. `async_track_time_change(hour=0, minute=1)`
   → `async_set_updated_data(self._build_data(today, None))`.
@@ -595,7 +596,7 @@ entities. HA's `todo` platform fits: list UI, due dates, sorting, built in.
 | `todo.<entry>_requested` ("Requested") | `tracker.requested(today)` | `journey.key_date` (pick-up-by when ready, else estimated ready; None during the first week) | `journey.summary` + translated state, e.g. "…: waiting (56 of 56)", "…: ready" | `journey.description()` (already the simplified waiting / ready text) |
 
 * `uid = journey.id`; `status = TodoItemStatus.NEEDS_ACTION` for open items.
-* Optional: show `tracker.recently_finished(today, days=N)` as
+* **Decided:** show `tracker.recently_finished(today, days=30)` as
   `TodoItemStatus.COMPLETED` items (returned books in Checked out; cancelled /
   expired / fulfilled requests in Requested) — a free "recently finished" section.
 * **Read-only**: `_attr_supported_features = TodoListEntityFeature(0)` (no create /
@@ -691,11 +692,14 @@ are in no count sensor; they appear only in the Requested To-do list. Mark
 
 * Status: `SensorDeviceClass.ENUM`, `options=[s.value for s in JourneyState]`,
   state `journey.state`, `unique_id=f"{entry_id}_{journey.id}_status"`.
-* Estimated ready (waiting only): `SensorDeviceClass.DATE`,
-  `journey.projection.estimated_date`; attributes earliest/latest/method/position.
-* Create for open journeys; remove from the entity registry when a journey
-  closes (or keep until pruned — decide). History graph only covers recorder
-  retention (10 days default).
+  Its state changes give the per-book history graph and the logbook's status
+  entries (§7.8). Name = book title; consider emoji in the translated states.
+* No estimated-ready sensor (decided); the estimate is in the To-do list,
+  calendar and the `requests_waiting` books attribute.
+* Create for open journeys; when a journey finishes, remove the entity from the
+  registry at the **next day's** check (decided), so the final change
+  ("Returned", "Cancelled", ...) is recorded first. History graph only covers
+  recorder retention (10 days default); the calendar keeps the full timeline.
 * Use `async_add_entities` dynamically from a coordinator listener when new
   journeys appear.
 
@@ -715,6 +719,37 @@ the Store-backed tracker, so not limited by recorder retention).
   (translate), `description=stage.text`, `uid=f"{j.id}_{i}"`.
 * **C:** A plus one-day events from `j.timeline` (`step.text`).
 
+**Titles (proposed, user positive; confirm format):** status first, emoji per
+status, dates included, no author (author stays in the description):
+
+| State | Emoji | Example |
+|---|---|---|
+| waiting | ⏳ | `⏳ Waiting #3 of 9 · Project Hail Mary` |
+| copy_found | 🔍 | `🔍 Copy found · …` |
+| in_transit | 🚚 | `🚚 In transit · …` |
+| suspended | ⏸️ | `⏸️ Suspended · …` |
+| ready | 📬 | `📬 Ready, pick up by Dec 2 · …` |
+| checked_out | 📖 | `📖 Due Dec 20 · …` |
+| checked_out, due within `due_soon_days` | ⏰ | `⏰ Due tomorrow · …` |
+| overdue | ⚠️ | `⚠️ Overdue 3 days · …` |
+| returned | ✅ | `✅ Returned Dec 18 · …` |
+| unclaimed | 📭 | `📭 Not picked up · …` |
+| expired | ⌛ | `⌛ Expired · …` |
+| cancelled | ❌ | `❌ Cancelled · …` |
+| not_supplied | 🚫 | `🚫 Not supplied · …` |
+| removed | ❔ | `❔ Removed · …` |
+
+* Build titles in the integration from translation strings (library gives state,
+  position, pickup_by, due_date, days_overdue). Possibly the same emoji in the
+  To-do items (not yet asked).
+* With **B**, each past stage keeps its own emoji (⏳ → 🚚 → 📬 → 📖), so the
+  calendar reads as a colour-coded history; the current stage runs to the key date
+  and gets the current details; a finished loan's last stage can read
+  `✅ Returned Dec 18`. Due soon isn't a stage: the current 📖 stage switches to ⏰.
+* HA has **no per-event colours** (colour is per calendar entity). Per-status
+  calendars (one entity per status group) were discussed as a later option;
+  emoji were preferred.
+
 All-day events: `date` objects; HA end date is **exclusive**.
 
 ### 7.7 Actions (services)
@@ -725,7 +760,8 @@ Register in `async_setup` (not per entry), with `SupportsResponse.ONLY`:
   (or pick a book on the account). Returns
   `{"title", "author", "isbn", "copies": CopyCounts.as_dict(), "labels", "branches": [...],
   "current_requests"}` via `client.get_copy_status(bib_id)`. Public; 2 requests.
-* Optional: `polaris_powerpac.refresh` (request a coordinator refresh; rate-limit).
+* `polaris_powerpac.refresh` (decided): request a check now (requests-only if
+  today's full check already ran; rate-limit).
 
 Not implemented in the library (don't add without asking): renew, cancel hold,
 place hold.
@@ -766,7 +802,7 @@ expired, not picked up). To avoid duplicates, `logbook.py`
 user's reading list — acceptable for diagnostics but mention it), last
 `CheckResult` warnings, library version.
 
-### 7.10 Repairs (optional)
+### 7.10 Repairs (decided)
 
 Issue when `client.ctx is None` ("Current requests unavailable — use a catalog
 link with ctx"). Issue when repeated `PolarisParseError` (layout change).
