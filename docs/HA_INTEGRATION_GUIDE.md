@@ -74,6 +74,9 @@ Tooling in the agent container: Python 3.13, `uv`, `git`, `rg`, Node. No `curl`
 5. The user prefers being asked before design changes; don't change behaviour
    they didn't ask for (e.g. an earlier unrequested change to the loan-period seed
    had to be reverted).
+6. **Commit before renaming or bulk-editing** anything, and back up files outside
+   git (`/workspace/START_HERE.md`, `/workspace/PRIVATE_LIBRARY_NOTES.md`) first.
+   Check file sizes right after a bulk edit.
 
 ---
 
