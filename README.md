@@ -1,4 +1,4 @@
-# polaris-powerpac
+# aiopolaris-powerpac
 
 Async Python client for **Polaris PowerPAC** library catalogs: read your checkouts
 and holds/requests. Built to back a Home Assistant custom integration.
@@ -18,7 +18,7 @@ if present. Use `normalize_catalog_url()` to validate user input.
 ## Usage
 
 ```python
-from polaris_powerpac import PolarisClient
+from aiopolaris_powerpac import PolarisClient
 
 async with PolarisClient(
     "https://catalog.example.org/polaris/default.aspx?ctx=3.1033.0.0.1",
@@ -54,7 +54,7 @@ Exceptions: `PolarisAuthError` (→ `ConfigEntryAuthFailed`),
 One call per check does everything in the right order:
 
 ```python
-from polaris_powerpac import CheckScope, PolarisClient, Tracker, run_check, summary
+from aiopolaris_powerpac import CheckScope, PolarisClient, Tracker, run_check, summary
 
 client = PolarisClient(catalog_url, barcode, pin, session=async_create_clientsession(hass),
                        status_overrides={"Active": "pending"})
@@ -102,7 +102,7 @@ Everything exposed is HA-friendly: `int`, `float`, `date`, `StrEnum`
   pages, details once per new item, 2 requests for all title counts (batched search).
 * At least **1 second between requests** (`request_interval`), requests never run
   in parallel, no automatic retries, gzip, a 30 s timeout.
-* Honest `User-Agent: polaris-powerpac/<version> (personal library account sync; Home Assistant)`.
+* Honest `User-Agent: aiopolaris-powerpac/<version> (personal library account sync; Home Assistant)`.
 * Never retries a failed login: the catalog locks a card after 5 bad attempts.
 * `logout()` ends the session on the server (optional, e.g. on unload).
 * HTML parsing runs off the event loop (`parse_in_thread=True`).
@@ -132,9 +132,9 @@ no credentials in logs, reprs or saved state.
 
 ```bash
 export POLARIS_URL=... POLARIS_BARCODE=... POLARIS_PIN=...
-uv run polaris-powerpac            # print checkouts & holds
-uv run polaris-powerpac --dump fx --redact "Jane" --redact "Doe"  # scrubbed fixtures
-uv run polaris-powerpac https://catalog.example.org/polaris  # URL as arg
+uv run aiopolaris-powerpac            # print checkouts & holds
+uv run aiopolaris-powerpac --dump fx --redact "Jane" --redact "Doe"  # scrubbed fixtures
+uv run aiopolaris-powerpac https://catalog.example.org/polaris  # URL as arg
 ```
 
 ### Privacy

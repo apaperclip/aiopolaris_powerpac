@@ -11,7 +11,7 @@ import aiohttp
 import pytest
 from fake_catalog import CTX, GOOD, FakeCatalog
 
-from polaris_powerpac import (
+from aiopolaris_powerpac import (
     PolarisAuthError,
     PolarisClient,
     PolarisConnectionError,
@@ -357,14 +357,14 @@ async def test_requests_are_never_concurrent(catalog):
 def test_user_agent_falls_back_when_not_installed(monkeypatch):
     from importlib.metadata import PackageNotFoundError
 
-    from polaris_powerpac import client as client_module
+    from aiopolaris_powerpac import client as client_module
 
     def missing(_name):
         raise PackageNotFoundError
 
     monkeypatch.setattr(client_module, "version", missing)
     assert client_module._library_version() == "dev"
-    assert client_module._HEADERS["User-Agent"].startswith("polaris-powerpac/")
+    assert client_module._HEADERS["User-Agent"].startswith("aiopolaris-powerpac/")
     assert "personal library account sync" in client_module._HEADERS["User-Agent"]
 
 
@@ -380,7 +380,7 @@ async def test_login_page_vanishing_after_verification_is_an_error(catalog):
 async def test_homepage_link_that_is_not_a_catalog_is_rejected(aiohttp_server):
     from aiohttp import web
 
-    from polaris_powerpac import PolarisNotCatalogError
+    from aiopolaris_powerpac import PolarisNotCatalogError
 
     async def home(_):
         return web.Response(text='<a href="/polaris/fake/">catalog</a>', content_type="text/html")
@@ -410,7 +410,7 @@ async def test_session_that_never_validates_is_an_auth_error(catalog_factory):
     assert fake.login_attempts == 2                # logged in once, then once more, then stopped
 
     fake2, url2, _ = await catalog_factory(sessions_invalid=True)
-    from polaris_powerpac import Checkout
+    from aiopolaris_powerpac import Checkout
 
     async with make_client(url2) as c:
         link = Checkout(title="x", due_date=None, details_url="components/ajaxiteminfo.aspx?RecID=1")
@@ -428,7 +428,7 @@ async def test_title_info_after_the_catalog_was_already_verified(catalog):
 
 
 async def test_rows_without_details_links_return_none(catalog):
-    from polaris_powerpac import Checkout, Hold, HoldStatus
+    from aiopolaris_powerpac import Checkout, Hold, HoldStatus
 
     _, url, _ = catalog
     async with make_client(url) as c:
@@ -446,7 +446,7 @@ async def test_get_request_details_parses_with_status_overrides(catalog):
 
 @pytest.mark.parametrize("bad", ["https://catalog.example.org:notaport/polaris", "ftp://catalog.example.org"])
 def test_malformed_urls_are_rejected(bad):
-    from polaris_powerpac import normalize_catalog_url
+    from aiopolaris_powerpac import normalize_catalog_url
 
     with pytest.raises(ValueError):
         normalize_catalog_url(bad)

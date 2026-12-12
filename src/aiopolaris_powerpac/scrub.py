@@ -176,7 +176,7 @@ def scrub_fragment(html: str, extra_terms: Iterable[str] = ()) -> tuple[str, Cou
         node.attrs = {}
     root.attrs = {}
     _redact_strings(root, redact)
-    out = ("<!-- Scrubbed by polaris-powerpac (generic page scrub). Review before sharing. -->\n"
+    out = ("<!-- Scrubbed by aiopolaris-powerpac (generic page scrub). Review before sharing. -->\n"
            + str(root) + "\n")
     return out, counts
 
@@ -207,7 +207,7 @@ def scrub_page(html: str, kind: str, extra_terms: Iterable[str] = ()) -> tuple[s
     table.attrs = {}
     _redact_strings(table, redact)
 
-    out = ("<!-- Scrubbed by polaris-powerpac: only the data table is kept. "
+    out = ("<!-- Scrubbed by aiopolaris-powerpac: only the data table is kept. "
            "Review before sharing. -->\n<html><body>\n" + str(table) + "\n</body></html>\n")
     report.headers = [parsers._text(th) for th in table.find_all("th")]
     report.rows_after = len(parse(out))

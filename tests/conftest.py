@@ -5,7 +5,7 @@ sys.path.insert(0, str(Path(__file__).parent))  # fake_catalog helper
 
 import pytest
 
-from polaris_powerpac import client
+from aiopolaris_powerpac import client
 
 
 @pytest.fixture(autouse=True)

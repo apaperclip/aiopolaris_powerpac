@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from aiohttp import web
 
-from polaris_powerpac import PolarisAuthError, PolarisClient, normalize_catalog_url
+from aiopolaris_powerpac import PolarisAuthError, PolarisClient, normalize_catalog_url
 
 FX = Path(__file__).parent / "fixtures"
 LOGON = (FX / "logon.html").read_text()
@@ -111,7 +111,7 @@ async def test_homepage_discovery(aiohttp_server):
 
 async def test_not_a_catalog(aiohttp_server):
     from aiohttp import web
-    from polaris_powerpac import PolarisNotCatalogError
+    from aiopolaris_powerpac import PolarisNotCatalogError
     app = web.Application()
 
     async def home(req):
@@ -124,7 +124,7 @@ async def test_not_a_catalog(aiohttp_server):
 
 
 async def test_details_page_relogs_after_session_expiry(server):
-    from polaris_powerpac import Checkout
+    from aiopolaris_powerpac import Checkout
     srv, state = server
     async with PolarisClient(str(srv.make_url("/polaris")), *GOOD) as c:
         await c.login()

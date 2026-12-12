@@ -1,4 +1,4 @@
-"""The polaris-powerpac command line tool, against the fake catalog."""
+"""The aiopolaris-powerpac command line tool, against the fake catalog."""
 
 import builtins
 import getpass
@@ -7,8 +7,8 @@ from datetime import date
 import pytest
 from fake_catalog import CTX, GOOD, FakeCatalog
 
-from polaris_powerpac import __main__ as cli
-from polaris_powerpac import models
+from aiopolaris_powerpac import __main__ as cli
+from aiopolaris_powerpac import models
 
 
 @pytest.fixture(autouse=True)
@@ -202,4 +202,4 @@ def test_url_argument_beats_environment(monkeypatch):
 def test_version_flag(capsys):
     with pytest.raises(SystemExit) as exit_:
         cli.main(["--version"])
-    assert exit_.value.code == 0 and capsys.readouterr().out.startswith("polaris-powerpac ")
+    assert exit_.value.code == 0 and capsys.readouterr().out.startswith("aiopolaris-powerpac ")

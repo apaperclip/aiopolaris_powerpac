@@ -5,7 +5,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from polaris_powerpac import (
+from aiopolaris_powerpac import (
     Account,
     Checkout,
     Hold,
@@ -20,7 +20,7 @@ from polaris_powerpac import (
     request_key,
     summary,
 )
-from polaris_powerpac.tracker import Request
+from aiopolaris_powerpac.tracker import Request
 
 D0 = date(2027, 1, 1)
 
@@ -190,7 +190,7 @@ def test_metrics_are_home_assistant_types():
 
 
 def test_waiting_journey_description_shows_copies_and_estimate():
-    from polaris_powerpac import CopyCounts
+    from aiopolaris_powerpac import CopyCounts
     t = Tracker()
     h = _hold(56)
     h.queue_length = 56

@@ -27,14 +27,14 @@ _SUBMIT_FIELD = "ctl00$BodyMainContent$buttonSubmit"
 
 def _library_version() -> str:
     try:
-        return version("polaris-powerpac")
+        return version("aiopolaris-powerpac")
     except PackageNotFoundError:  # running from a source tree
         return "dev"
 
 
 # Identify honestly: a personal account tool, not a browser.
 _HEADERS = {
-    "User-Agent": f"polaris-powerpac/{_library_version()} (personal library account sync; Home Assistant)",
+    "User-Agent": f"aiopolaris-powerpac/{_library_version()} (personal library account sync; Home Assistant)",
     "Accept": "text/html,application/xhtml+xml",
 }
 

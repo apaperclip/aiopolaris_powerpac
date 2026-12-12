@@ -4,7 +4,7 @@ from datetime import date
 
 import pytest
 
-from polaris_powerpac import (
+from aiopolaris_powerpac import (
     Account,
     BranchAvailability,
     Checkout,
@@ -15,8 +15,8 @@ from polaris_powerpac import (
     TitleInfo,
     parsers,
 )
-from polaris_powerpac.models import describe_copies
-from polaris_powerpac.scrub import scrub_page
+from aiopolaris_powerpac.models import describe_copies
+from aiopolaris_powerpac.scrub import scrub_page
 
 CHECKOUT_HEAD = "<table><tr><th>Title</th><th>Due date</th><th>Renewals available</th></tr>"
 

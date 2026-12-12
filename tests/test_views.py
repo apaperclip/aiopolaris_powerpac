@@ -3,7 +3,7 @@
 import json
 from datetime import date, timedelta
 
-from polaris_powerpac import (
+from aiopolaris_powerpac import (
     Account,
     Checkout,
     CopyCounts,

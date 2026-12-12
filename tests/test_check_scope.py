@@ -6,7 +6,7 @@ from datetime import date, timedelta
 import pytest
 from fake_catalog import GOOD
 
-from polaris_powerpac import (
+from aiopolaris_powerpac import (
     Account,
     Checkout,
     CheckScope,

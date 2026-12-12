@@ -4,7 +4,7 @@ from datetime import date
 
 import pytest
 
-from polaris_powerpac import (
+from aiopolaris_powerpac import (
     Account,
     Checkout,
     Hold,

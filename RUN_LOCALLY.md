@@ -25,7 +25,7 @@ Your prompt changes to something like `root@3f2a1c9b7d10:/app#`.
 
 ```bash
 pip install -q --force-reinstall --no-deps . 2>/dev/null || pip install -q .
-polaris-powerpac --version     # should print 0.1.1 or newer
+aiopolaris-powerpac --version     # should print 0.10.0 or newer
 ```
 
 ## 4. Enter credentials (PIN is not echoed)
@@ -40,8 +40,8 @@ export POLARIS_URL POLARIS_BARCODE POLARIS_PIN
 ## 5. Run
 
 ```bash
-polaris-powerpac                                                            # show checkouts and holds
-polaris-powerpac --dump fixtures --redact "Firstname" --redact "Lastname"   # save cleaned-up test files
+aiopolaris-powerpac                                                            # show checkouts and holds
+aiopolaris-powerpac --dump fixtures --redact "Firstname" --redact "Lastname"   # save cleaned-up test files
 ```
 
 ## 6. Leave (container and credentials are deleted)
@@ -61,7 +61,7 @@ less polaris-powerpac/fixtures/itemsout.html polaris-powerpac/fixtures/requests.
 Wait more than 5 minutes after any failed login, then inside the container:
 
 ```bash
-POLARIS_BARCODE=29999000000000 POLARIS_PIN=0000 polaris-powerpac "$POLARIS_URL"
+POLARIS_BARCODE=29999000000000 POLARIS_PIN=0000 aiopolaris-powerpac "$POLARIS_URL"
 ```
 
 - "Attempt 1 of 5": failures are counted per card number.

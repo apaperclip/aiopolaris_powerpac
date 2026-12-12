@@ -5,7 +5,7 @@ import json
 import pytest
 from test_tracker import co, day, hold, types
 
-from polaris_powerpac import (
+from aiopolaris_powerpac import (
     Account,
     Checkout,
     CopyCounts,
@@ -19,7 +19,7 @@ from polaris_powerpac import (
     item_key,
     request_key,
 )
-from polaris_powerpac.tracker import _journey
+from aiopolaris_powerpac.tracker import _journey
 
 
 def test_identity_keys_prefer_the_most_specific_id():

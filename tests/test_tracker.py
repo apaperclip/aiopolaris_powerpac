@@ -3,8 +3,8 @@
 import json
 from datetime import date, timedelta
 
-from polaris_powerpac import Account, Checkout, Hold, HoldStatus, ItemDetails, RequestDetails, TitleInfo
-from polaris_powerpac.tracker import Tracker, item_key, request_key
+from aiopolaris_powerpac import Account, Checkout, Hold, HoldStatus, ItemDetails, RequestDetails, TitleInfo
+from aiopolaris_powerpac.tracker import Tracker, item_key, request_key
 
 D0 = date(2026, 12, 1)
 
@@ -165,7 +165,7 @@ def test_prune_and_state_version():
 
 
 def test_journey_unifies_request_and_loan():
-    from polaris_powerpac import JourneyState
+    from aiopolaris_powerpac import JourneyState
     t = Tracker()
     h = hold(HoldStatus.ACTIVE, "Requested (as of 12/1/2026)", as_of=day(0))
     h.queue_position, h.queue_length = 1, 1
@@ -203,7 +203,7 @@ def test_journey_unifies_request_and_loan():
 
 
 def test_journey_states_for_open_and_ended():
-    from polaris_powerpac import JourneyState
+    from aiopolaris_powerpac import JourneyState
     t = Tracker()
     t.update(Account([co(due=day(3))], [hold(HoldStatus.ACTIVE, "Requested", cn="200", title="B",
                                               rid="7", url="r7")]), day(0))
@@ -234,7 +234,7 @@ def _stages(j):
 
 
 def test_states_and_stages_full_life():
-    from polaris_powerpac import JourneyState
+    from aiopolaris_powerpac import JourneyState
     t = Tracker()
     h = hold(HoldStatus.ACTIVE, "Requested (since 12/1/2026)", as_of=day(0))
     t.update(Account([], [h]), day(0), request_details={request_key(h): RequestDetails(placed_date=day(0))})
@@ -285,7 +285,7 @@ def test_stages_overdue_then_renewed():
 
 
 def test_suspended_state():
-    from polaris_powerpac import JourneyState
+    from aiopolaris_powerpac import JourneyState
     t = Tracker()
     t.update(Account([], [hold(HoldStatus.INACTIVE, "Suspended")]), day(0))
     (j,) = t.journeys(day(0))

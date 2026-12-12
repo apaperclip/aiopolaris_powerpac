@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from polaris_powerpac import HoldStatus, PolarisParseError
-from polaris_powerpac import parsers
+from aiopolaris_powerpac import HoldStatus, PolarisParseError
+from aiopolaris_powerpac import parsers
 
 FX = Path(__file__).parent / "fixtures"
 
@@ -121,7 +121,7 @@ def test_real_polaris7_items_out():
 
 
 def test_days_overdue():
-    from polaris_powerpac import Checkout
+    from aiopolaris_powerpac import Checkout
     c = Checkout(title="x", due_date=date(2026, 11, 18))
     assert c.days_overdue(today=date(2026, 12, 11)) == 23
     assert c.days_overdue(today=date(2026, 11, 18)) == 0

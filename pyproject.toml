@@ -1,5 +1,5 @@
 [project]
-name = "polaris-powerpac"
+name = "aiopolaris-powerpac"
 version = "0.10.0"
 description = "Async client for Polaris PowerPAC library catalogs (checkouts & holds). Built for Home Assistant."
 readme = "README.md"
@@ -11,7 +11,7 @@ dependencies = [
 ]
 
 [project.scripts]
-polaris-powerpac = "polaris_powerpac.__main__:main"
+aiopolaris-powerpac = "aiopolaris_powerpac.__main__:main"
 
 [dependency-groups]
 dev = [
@@ -33,7 +33,7 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 
 [tool.coverage.run]
-source = ["polaris_powerpac"]
+source = ["aiopolaris_powerpac"]
 branch = true
 
 [tool.coverage.report]

@@ -1,7 +1,7 @@
 # Polaris PowerPAC Library — Home Assistant integration guide
 
 > **For the agent building the integration.** This document is the hand-off from
-> the session that built the `polaris-powerpac` Python library. It records every
+> the session that built the `aiopolaris-powerpac` Python library. It records every
 > decision made with the user, the facts learned about their library's catalog,
 > the library's API, and a recommended integration design. Read it fully before
 > writing code. Items marked **UNDECIDED** need the user's input.
@@ -13,7 +13,7 @@
 * Build a custom integration `custom_components/polaris_powerpac/` (domain
   **`polaris_powerpac`**, display name **"Polaris PowerPAC Library"**).
 * All scraping, parsing, lifecycle tracking, estimates and metrics already live in
-  the library `polaris_powerpac` (repo: `/workspace/polaris-powerpac`, v0.10.0,
+  the library `aiopolaris_powerpac` (PyPI `aiopolaris-powerpac`; repo: `/workspace/polaris-powerpac`, v0.10.0,
   290 passing tests, 100% branch coverage, mypy strict). **The integration must not
   scrape or parse HTML itself.**
 * One coordinator update = `await run_check(client, tracker, today, scope=…)`, then
@@ -41,10 +41,10 @@
 
 | Item | Location / state |
 |---|---|
-| Library source | `/workspace/polaris-powerpac/src/polaris_powerpac/` |
+| Library source | `/workspace/polaris-powerpac/src/aiopolaris_powerpac/` |
 | Library tests | `/workspace/polaris-powerpac/tests/` (`uv run pytest -q`) |
 | Library version | `0.10.0` (`pyproject.toml`) |
-| PyPI | **Not published yet** (package name `polaris-powerpac`). Needed before `manifest.json` `requirements` can resolve. See §11. |
+| PyPI | **Not published yet** (package name `aiopolaris-powerpac`). Needed before `manifest.json` `requirements` can resolve. See §11. |
 | Integration | **Not started.** Create it in a new repo/folder (suggested `/workspace/ha-polaris-powerpac/`). |
 | User run instructions | `/workspace/polaris-powerpac/RUN_LOCALLY.md` (throwaway Docker container) |
 | Library README | `/workspace/polaris-powerpac/README.md` |
@@ -81,7 +81,8 @@ Tooling in the agent container: Python 3.13, `uv`, `git`, `rg`, Node. No `curl`
 
 | Topic | Decision |
 |---|---|
-| Domain | `polaris_powerpac` (same as the Python package; no conflict — HA loads `custom_components.polaris_powerpac`) |
+| Domain | `polaris_powerpac` (HA loads `custom_components.polaris_powerpac`) |
+| Library name | **`aiopolaris-powerpac`** on PyPI, imported as **`aiopolaris_powerpac`** (renamed from `polaris-powerpac` in 0.10.0, before any release; the `aio` prefix follows HA's convention for asyncio libraries). The CLI is `aiopolaris-powerpac`. The repo folder is still `/workspace/polaris-powerpac`. The integration domain, events, actions and Store keys stay `polaris_powerpac`. |
 | Display name | `Polaris PowerPAC Library` |
 | Description | Uses the word "library", e.g. "Track your library checkouts, holds and due dates from a Polaris PowerPAC catalog." |
 | Supported catalogs | Polaris **PowerPAC** only (URLs `/polaris/…aspx`). Not Vega, Aspen, BiblioCommons, Mobile PAC. |
@@ -213,7 +214,7 @@ No row positions or session values ⇒ safe identities across checks.
 
 ## 6. Library API reference (v0.10.0)
 
-Import everything from `polaris_powerpac`. Python ≥ 3.12. Dependencies:
+Import everything from `aiopolaris_powerpac`. Python ≥ 3.12. Dependencies:
 `aiohttp>=3.9`, `beautifulsoup4>=4.12`. Ships `py.typed`; mypy clean.
 
 ### 6.1 Client
@@ -243,7 +244,7 @@ PolarisClient(catalog_url: str, barcode: str, pin: str, *,
 | `normalize_catalog_url(url) -> (URL, ctx)` | – | Raises `ValueError` on typos (no TLD, spaces, `https:/x`). Use in config flow. |
 
 Politeness built in: ≥1 s between requests, never parallel, no auto-retries,
-gzip, 30 s timeout, honest UA `polaris-powerpac/<ver> (personal library account
+gzip, 30 s timeout, honest UA `aiopolaris-powerpac/<ver> (personal library account
 sync; Home Assistant)`, parsing in a worker thread.
 
 **Session:** pass `async_create_clientsession(hass)` (own cookie jar). Do **not**
@@ -346,7 +347,7 @@ overdue, returned, cancelled, expired, unclaimed, not_supplied, removed`.
 A request the catalog still lists after it ended (cancelled requests stay ~14 days)
 has the ended state (e.g. `cancelled`) while `is_open` is still True; it leaves the
 `requested()` view when the catalog stops listing it.
-`WAITING_STATES` (importable from `polaris_powerpac.tracker`) =
+`WAITING_STATES` (importable from `aiopolaris_powerpac.tracker`) =
 `{waiting, copy_found, in_transit, suspended}`.
 
 ### 6.6 Projection (estimated ready date)
@@ -426,7 +427,7 @@ hacs.json              # if distributing via HACS
   "integration_type": "service",
   "iot_class": "cloud_polling",
   "issue_tracker": "<repo url>/issues",
-  "requirements": ["polaris-powerpac==0.10.0"],
+  "requirements": ["aiopolaris-powerpac==0.10.0"],
   "version": "0.1.0"
 }
 ```
@@ -828,9 +829,9 @@ mocking `PolarisClient` / `run_check`.
 
 ## 11. Before the integration can install the library
 
-1. Publish `polaris-powerpac` to PyPI (`uv build && uv publish`, or GitHub Actions
-   trusted publishing). Package name `polaris-powerpac`, import `polaris_powerpac`.
-2. Pin `requirements: ["polaris-powerpac==<version>"]` in `manifest.json`.
+1. Publish `aiopolaris-powerpac` to PyPI (`uv build && uv publish`, or GitHub Actions
+   trusted publishing). Package name `aiopolaris-powerpac`, import `aiopolaris_powerpac`.
+2. Pin `requirements: ["aiopolaris-powerpac==<version>"]` in `manifest.json`.
 3. For local development before publishing: install the wheel into the HA dev
    environment (`pip install /workspace/polaris-powerpac/dist/*.whl`) or a git URL
    requirement temporarily (not acceptable long-term).

@@ -1,4 +1,4 @@
-"""CLI for testing:  python -m polaris_powerpac [--dump DIR]
+"""CLI for testing:  python -m aiopolaris_powerpac [--dump DIR]
 
 Catalog URL, card number and PIN come from args / POLARIS_URL,
 POLARIS_BARCODE, POLARIS_PIN env vars, or are prompted for.
@@ -137,7 +137,7 @@ async def _run(args: argparse.Namespace, url: str, barcode: str, pin: str) -> in
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="polaris-powerpac")
+    p = argparse.ArgumentParser(prog="aiopolaris-powerpac")
     p.add_argument("url", nargs="?", help="any URL from the library's PowerPAC catalog")
     p.add_argument("--ctx", help="override org context (e.g. 3.1033.0.0.1)")
     p.add_argument("--dump", metavar="DIR",
@@ -153,7 +153,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--titles", action="store_true",
                    help="also look up author, ISBN, copies available and requests per title")
     p.add_argument("-v", "--verbose", action="store_true")
-    p.add_argument("--version", action="version", version=f"%(prog)s {version('polaris-powerpac')}")
+    p.add_argument("--version", action="version", version=f"%(prog)s {version('aiopolaris-powerpac')}")
     return p
 
 

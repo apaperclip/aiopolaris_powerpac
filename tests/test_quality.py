@@ -15,8 +15,8 @@ from pathlib import Path
 
 import pytest
 
-import polaris_powerpac
-from polaris_powerpac import (
+import aiopolaris_powerpac
+from aiopolaris_powerpac import (
     PolarisAuthError,
     PolarisClient,
     PolarisConnectionError,
@@ -27,7 +27,7 @@ from polaris_powerpac import (
     run_check,
 )
 
-PKG = Path(polaris_powerpac.__file__).parent
+PKG = Path(aiopolaris_powerpac.__file__).parent
 ROOT = PKG.parent.parent
 LIBRARY_MODULES = [p for p in sorted(PKG.glob("*.py")) if p.name != "__main__.py"]   # CLI may print/prompt
 
@@ -80,15 +80,15 @@ def test_pyproject_metadata_and_minimal_dependencies():
     assert deps == {"aiohttp", "beautifulsoup4"}                  # HA already ships aiohttp
     assert meta["requires-python"].startswith(">=3.")
     assert meta["license"] and meta["readme"] and meta["description"]
-    assert version("polaris-powerpac") == meta["version"]          # installed == declared
+    assert version("aiopolaris-powerpac") == meta["version"]          # installed == declared
     assert (ROOT / "LICENSE").is_file() and (ROOT / meta["readme"]).is_file()
 
 
 def test_public_api_is_importable_and_enums_are_strenums():
-    assert len(set(polaris_powerpac.__all__)) == len(polaris_powerpac.__all__)
+    assert len(set(aiopolaris_powerpac.__all__)) == len(aiopolaris_powerpac.__all__)
     enums = []
-    for name in polaris_powerpac.__all__:
-        obj = getattr(polaris_powerpac, name)                      # AttributeError = broken export
+    for name in aiopolaris_powerpac.__all__:
+        obj = getattr(aiopolaris_powerpac, name)                      # AttributeError = broken export
         if isinstance(obj, type) and issubclass(obj, enum.Enum):
             enums.append(name)
             assert issubclass(obj, enum.StrEnum), name              # JSON/HA friendly
@@ -157,7 +157,7 @@ def test_library_modules_never_log_secret_variables(module):
 # --------------------------------------------------------------------------- #
 
 def test_client_defaults_are_polite(monkeypatch):
-    from polaris_powerpac import client as client_module
+    from aiopolaris_powerpac import client as client_module
 
     monkeypatch.undo()                  # conftest zeroes the pacing for speed; we want the real default
     assert client_module.DEFAULT_REQUEST_INTERVAL >= 1.0
@@ -166,4 +166,4 @@ def test_client_defaults_are_polite(monkeypatch):
     assert sig.parameters["parse_in_thread"].default is True
     assert "session" in sig.parameters                             # inject-websession
     ua = client_module._HEADERS["User-Agent"]
-    assert "polaris-powerpac/" in ua and "Mozilla" not in ua        # honest, not browser spoofing
+    assert "aiopolaris-powerpac/" in ua and "Mozilla" not in ua        # honest, not browser spoofing

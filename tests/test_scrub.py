@@ -1,8 +1,8 @@
 import pytest
 from pathlib import Path
 
-from polaris_powerpac import parsers
-from polaris_powerpac.scrub import scrub_page
+from aiopolaris_powerpac import parsers
+from aiopolaris_powerpac.scrub import scrub_page
 
 FX = Path(__file__).parent / "fixtures"
 CARD = "21234000123456"
@@ -66,7 +66,7 @@ def test_details_link_and_fragment_scrub():
            'Item Details</a></td></tr></table>')
     (item,) = parsers.parse_checkouts(row)
     assert item.details_url == "components/itemdetail.aspx?id=123&p=9"
-    from polaris_powerpac.scrub import link_shape, scrub_fragment
+    from aiopolaris_powerpac.scrub import link_shape, scrub_fragment
     assert link_shape(item.details_url) == "components/itemdetail.aspx?id=N&p=N"
     page = (f"<html><body><nav>Welcome Jane Doe</nav><div id='ctl00_BodyMainContent'>"
             f"<script>x={CARD}</script><dl class='a'><dt>Checked out</dt><dd>11/4/2026</dd>"
@@ -78,7 +78,7 @@ def test_details_link_and_fragment_scrub():
 
 
 def test_item_barcode_is_kept_but_card_is_not():
-    from polaris_powerpac.scrub import scrub_fragment
+    from aiopolaris_powerpac.scrub import scrub_fragment
     page = (f"<div id='ctl00_BodyMainContent'>"
             f"<dl><dt>Item Barcode</dt><dd>31234005556667</dd>"
             f"<dt>Other</dt><dd>98765432101234</dd></dl>"
@@ -100,7 +100,7 @@ def test_item_barcode_column_kept_in_tables():
 
 @pytest.mark.parametrize("label", ["ISBN/ISSN", "ISBN", "UPC", "Control Number"])
 def test_book_identifiers_kept(label):
-    from polaris_powerpac.scrub import scrub_fragment
+    from aiopolaris_powerpac.scrub import scrub_fragment
     page = (f"<div id='ctl00_BodyMainContent'><table><tr><td>{label}</td><td></td>"
             f"<td>9780448089041 9780448189048</td></tr>"
             f"<tr><td>Phone</td><td></td><td>6145550199123</td></tr></table></div>")
