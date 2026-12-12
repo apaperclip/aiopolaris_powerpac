@@ -424,7 +424,7 @@ hacs.json              # if distributing via HACS
 {
   "domain": "polaris_powerpac",
   "name": "Polaris PowerPAC Library",
-  "codeowners": ["@<user>"],
+  "codeowners": ["@apaperclip"],
   "config_flow": true,
   "documentation": "<repo url>",
   "integration_type": "service",

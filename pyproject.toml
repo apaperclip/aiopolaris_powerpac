@@ -5,10 +5,15 @@ description = "Async client for Polaris PowerPAC library catalogs (checkouts & h
 readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"
+authors = [{ name = "apaperclip" }]
 dependencies = [
     "aiohttp>=3.9",
     "beautifulsoup4>=4.12",
 ]
+
+[project.urls]
+Homepage = "https://github.com/apaperclip/aiopolaris-powerpac"
+Issues = "https://github.com/apaperclip/aiopolaris-powerpac/issues"
 
 [project.scripts]
 aiopolaris-powerpac = "aiopolaris_powerpac.__main__:main"

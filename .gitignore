@@ -9,3 +9,6 @@ dist/
 .ruff_cache/
 .coverage
 htmlcov/
+*.swp
+*.swo
+*~
