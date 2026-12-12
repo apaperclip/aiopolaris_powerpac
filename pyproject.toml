@@ -12,8 +12,8 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/apaperclip/aiopolaris-powerpac"
-Issues = "https://github.com/apaperclip/aiopolaris-powerpac/issues"
+Homepage = "https://github.com/apaperclip/aiopolaris_powerpac"
+Issues = "https://github.com/apaperclip/aiopolaris_powerpac/issues"
 
 [project.scripts]
 aiopolaris-powerpac = "aiopolaris_powerpac.__main__:main"
