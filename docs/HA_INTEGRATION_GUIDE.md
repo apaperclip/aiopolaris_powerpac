@@ -106,7 +106,10 @@ Tooling in the agent container: Python 3.13, `uv`, `git`, `rg`, Node. No `curl`
 | Loan-period seed | Learned internally from the user's own checkouts (median of first-due − checkout), default 21. **Not exposed** in HA. |
 | Lifecycle | One "journey" per book; request linked to the loan it became. |
 | Check frequency | **Decided:** fixed times **8:00, 12:00, 16:00** (HA local time), editable in options. Most data needs only a daily check, so the **first successful check of the day is full** (checked out + requests + title search); the later ones are **requests-only** (requests page only; loans untouched). If a request vanished, the library also reads the checked-out page so a pickup is linked to its loan. No checks at other times (and none on HA restart if today's full check already ran). |
-| Retention of finished journeys | **UNDECIDED** (default suggestion: keep forever, option to prune after N years). |
+| Retention of finished journeys | **Decided: keep forever.** No retention option for now (`tracker.prune()` exists if ever needed). |
+| Per-book entities | **Decided: one status sensor per book** (`SensorDeviceClass.ENUM`, options = `JourneyState` values) for its state history graph. No per-book estimate sensor. Removed once the book is finished (see §7.5b for timing). |
+| Status label meanings | **Decided: manual `status_overrides` for now**; auto-learning from the Requests page status key later (needs a sample of that HTML from the user). |
+| Optional extras | **Decided: all yes** — finished books shown as completed items in the To-do lists (30 days); a `refresh` action (requests-only if today's full check already ran); Repairs issues (missing `ctx`, repeated parse errors); logbook entries (§7.8); HACS distribution. |
 
 ---
 
@@ -114,12 +117,14 @@ Tooling in the agent container: Python 3.13, `uv`, `git`, `rg`, Node. No `curl`
 
 1. Calendar design: **A** (one entry per book, current), **B** (one entry per
    stage), or **C** (A + one-day markers per status change). §7.6.
-2. Per-book entities: none, a status enum sensor per book, and/or an
-   estimated-ready date sensor per waiting book. §7.5.
-3. Retention of finished journeys.
-4. Whether to auto-learn status label meanings from the Requests page's status
-   key (would remove the need for `status_overrides`; not implemented — needs a
-   dump of the key's HTML).
+   Proposed, user positive, not yet confirmed: status-first titles with an emoji
+   per status and dates, e.g. `📬 Ready, pick up by Dec 2 · Title` (no per-event
+   colours in HA; colours are per calendar entity). User is weighing A vs B
+   (B is still one entry per book per day).
+2. Logbook: which entries (§7.8) — under discussion.
+
+Decided since: per-book status sensor (2), keep finished journeys forever (3),
+auto-learning status labels later (4), all optional extras yes (§3).
 
 ---
 
@@ -488,8 +493,7 @@ validate with `login()`, `async_update_reload_and_abort`.
   `Active → pending`. (Possibly a simple text field `Active=pending, …`.)
 * check times — default `08:00, 12:00, 16:00` (a time list); first of the day is full.
 * due-soon days (default 2) → `Tracker(due_soon_days=…)`.
-* retention of finished journeys — UNDECIDED.
-* (optional) per-book entities on/off, calendar mode A/B/C.
+* calendar mode A/B (if both are offered).
 
 ### 7.4 Setup, coordinator, storage
 
@@ -684,7 +688,7 @@ Rule for the four `books` attributes: **the sensor's state must equal
 are in no count sensor; they appear only in the Requested To-do list. Mark
 `books` unrecorded (`_unrecorded_attributes`).
 
-**Per-book entities (optional, UNDECIDED; user OK with 1–2 per book):**
+**Per-book entities (decided: one status sensor per book, no estimate sensor):**
 
 * Status: `SensorDeviceClass.ENUM`, `options=[s.value for s in JourneyState]`,
   state `journey.state`, `unique_id=f"{entry_id}_{journey.id}_status"`.
