@@ -115,15 +115,22 @@ Tooling in the agent container: Python 3.13, `uv`, `git`, `rg`, Node. No `curl`
 
 ## 4. Undecided — ask the user
 
-1. Calendar design: **A** (one entry per book, current), **B** (one entry per
-   stage), or **C** (A + one-day markers per status change). §7.6.
-   Proposed, user positive, not yet confirmed: status-first titles with an emoji
-   per status and dates, e.g. `📬 Ready, pick up by Dec 2 · Title` (no per-event
-   colours in HA; colours are per calendar entity). User is weighing A vs B
-   (B is still one entry per book per day).
+**Pending: the user will settle these in the integration-building session.**
+Ask before implementing the affected parts; everything else is decided (§3).
 
-Decided since: per-book status sensor (2), keep finished journeys forever (3),
-auto-learning status labels later (4), all optional extras yes (§3).
+1. **Calendar style:** **A** (one entry per book, retitled as it moves) or **B**
+   (one entry per stage via `Journey.stages()`; still one entry per book per day,
+   past stages keep their own emoji). Or offer both as an option with a default.
+   **C** (A + one-day markers) was discussed and not favoured. §7.6.
+2. **Calendar title format:** confirm the proposal in §7.6: status first, emoji
+   per status, dates included (pick up by / due / overdue days), no author.
+3. **To-do items:** use the same status emoji as the calendar or not. §7.5.
+4. **Blueprints:** ship ready-made automations (e.g. "notify when a library book is
+   ready", "…due in 2 days") or not. §7.8.
+
+Decided this session (for reference): per-book status sensor, keep finished
+journeys forever, auto-learning status labels later, all optional extras yes,
+logbook entries (§7.8). Parked for later: "expected available soon" (§9b).
 
 ---
 
