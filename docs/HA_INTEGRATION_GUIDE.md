@@ -25,6 +25,10 @@
   `journey.key_date`, `journey.description()`, `journey.as_row()`. See §7.5.
 * Plus a few summary sensors + a calendar + optional 1–2 entities per book.
   The user explicitly does **not** want "tens of entities per book".
+  Count sensors (`checked_out`, `overdue`, `requests_waiting`, `requests_ready`)
+  carry exactly the books they count as a `books` attribute (§7.5b).
+* **One config entry = one library card**, titled `<HA user's name> ••<last 4>`;
+  a library name is asked for only when cards come from different catalogs (§7.3).
 * Never use the user's real credentials from the agent session. The catalog locks
   a card for 5 minutes after 5 failed logins.
 
@@ -85,6 +89,7 @@ Tooling in the agent container: Python 3.13, `uv`, `git`, `rg`, Node. No `curl`
 | Organisation | Two groups, **Checked out** and **Requested**, each listing books with status, dates and forecast dates — presented as **two read-only To-do lists** (§7.5). |
 | Config entry | **One config entry = one library card** (decided). A family adds the integration once per card; each entry has its own client, login, Store, device and entities. |
 | Card naming | Config entry title (= device name = entity ID prefix) prefilled as the **HA user's name + last 4 digits**, e.g. `Jane ••1234`; user can edit it. When the user already has a card from a **different catalog**, the flow **asks for a library name** and appends it, e.g. `Jane ••1234 Example Library`. No library change needed. Details §7.3 step 6. |
+| Count sensors' book lists | Each count sensor (`checked_out`, `overdue`, `requests_waiting`, `requests_ready`) has a `books` attribute with **exactly the books it counts** (state = `len(books)`). No separate `requested` sensor; the full Requested view is the To-do list. Ended-but-listed requests appear only there. |
 | Entities | 2 To-do lists + few summary sensors + calendar. **1–2 entities per book is acceptable**; tens per book is not. |
 | Calendar | One entry **per book** for the whole lifecycle (request → return) — option **A**. User is still weighing per-stage entries (**B**); library supports both (§7.6). |
 | Waiting-book calendar text | Only what affects place in line + estimate (position, copies on shelf / checked out, estimated ready date). |
@@ -573,15 +578,17 @@ where the coordinator's data includes
 `checked_out=tracker.checked_out(today)`, `requested=tracker.requested(today)`,
 `recently_finished=tracker.recently_finished(today, days=N)`.
 
-**Alternative / complement — table in a Markdown card:** two count sensors
-(`sensor.<entry>_checked_out`, `sensor.<entry>_requested`) with an attribute
-`books: [journey.as_row() for j in …]` (≈1 KB per book, well under the 16 KB
-attribute limit for ~10 books; trim keys if lists get long). Dashboard:
+**Complement — tables in Markdown cards (decided: "option 1"):** each count
+sensor carries the books it counts as a `books` attribute, so a sensor's number
+always equals the length of its list (see the summary sensor table in §7.5b).
+There is **no** separate `requested` sensor; the full Requested view is the
+To-do list. `books: [j.as_row() for j in …]` (≈1 KB per book, well under the
+16 KB attribute limit for ~10 books; trim keys if lists get long). Dashboard:
 
 ```jinja
 | Book | Status | Date |
 |---|---|---|
-{% for b in state_attr('sensor.<entry>_requested', 'books') -%}
+{% for b in state_attr('sensor.<entry>_requests_waiting', 'books') -%}
 | {{ b.title }} | {{ b.status_text or b.state }} | {{ b.key_date or 'estimating…' }} |
 {% endfor %}
 ```
@@ -594,7 +601,7 @@ Consider excluding the `books` attribute from the recorder
 **`<entry>` in entity IDs** = the slug of the config entry's title, i.e. the
 library card. With `has_entity_name=True` HA builds `<platform>.<device name>_<entity name>`,
 and the device is named after the entry, so a card titled "Jane's card" gives
-`sensor.jane_s_card_requested`, `todo.jane_s_card_checked_out`. Users can rename
+`sensor.jane_s_card_requests_waiting`, `todo.jane_s_card_checked_out`. Users can rename
 entity IDs; `unique_id` uses the hidden `entry_id` and never changes.
 
 Use `has_entity_name=True`, `translation_key`, `unique_id=f"{entry_id}_{key}"`,
@@ -607,16 +614,22 @@ configuration_url=<catalog base url>)`.
 
 | Key | Value | Device class / unit / state class |
 |---|---|---|
-| `checked_out` | int (+ optional `books` attribute, see §7.5) | – / – / measurement |
-| `overdue` | int | measurement |
-| `requests_waiting` | int (+ optional `books` attribute for the Requested list) | measurement |
-| `requests_ready` | int | measurement |
+| `checked_out` | int; `books` = `checked_out(today)` (incl. overdue) | – / – / measurement |
+| `overdue` | int; `books` = those with `state == overdue` | measurement |
+| `requests_waiting` | int; `books` = `requested(today)` with `state in WAITING_STATES` (waiting, copy found, in transit, suspended) | measurement |
+| `requests_ready` | int; `books` = `requested(today)` with `state == ready` | measurement |
 | `next_due_date` | date | `date` (attributes: title, can_renew, renewals_left) |
 | `next_ready_estimate` | date | `date` (attributes: title, position, method, earliest, latest, copy counts) |
 | `avg_wait_days` | float | `duration`, `d`, measurement |
 | `avg_kept_days` | float | `duration`, `d`, measurement |
 | `on_time_percent` | float | `%`, measurement |
 | `books_returned` | int | `total_increasing` (careful if prune lowers it → prefer `measurement`) |
+
+Rule for the four `books` attributes: **the sensor's state must equal
+`len(books)`** (add a test). The lists keep the order of `checked_out()` /
+`requested()`. Ended-but-still-listed requests (e.g. cancelled, kept ~14 days)
+are in no count sensor; they appear only in the Requested To-do list. Mark
+`books` unrecorded (`_unrecorded_attributes`).
 
 **Per-book entities (optional, UNDECIDED; user OK with 1–2 per book):**
 
