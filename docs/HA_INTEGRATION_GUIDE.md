@@ -83,6 +83,8 @@ Tooling in the agent container: Python 3.13, `uv`, `git`, `rg`, Node. No `curl`
 | History | Change history lives in HA (events + entity state history). The library's records keep current values plus a per-book dated `timeline` (needed for the calendar). |
 | Persistence | Tracker state in HA `Store` → `.storage/polaris_powerpac.<config_entry_id>`. |
 | Organisation | Two groups, **Checked out** and **Requested**, each listing books with status, dates and forecast dates — presented as **two read-only To-do lists** (§7.5). |
+| Config entry | **One config entry = one library card** (decided). A family adds the integration once per card; each entry has its own client, login, Store, device and entities. |
+| Card naming | Config entry title (= device name = entity ID prefix) prefilled as the **HA user's name + last 4 digits**, e.g. `Jane ••1234`; user can edit it. When the user already has a card from a **different catalog**, the flow **asks for a library name** and appends it, e.g. `Jane ••1234 Example Library`. No library change needed. Details §7.3 step 6. |
 | Entities | 2 To-do lists + few summary sensors + calendar. **1–2 entities per book is acceptable**; tens per book is not. |
 | Calendar | One entry **per book** for the whole lifecycle (request → return) — option **A**. User is still weighing per-stage entries (**B**); library supports both (§7.6). |
 | Waiting-book calendar text | Only what affects place in line + estimate (position, copies on shelf / checked out, estimated ready date). |
@@ -107,8 +109,6 @@ Tooling in the agent container: Python 3.13, `uv`, `git`, `rg`, Node. No `curl`
 5. Whether to auto-learn status label meanings from the Requests page's status
    key (would remove the need for `status_overrides`; not implemented — needs a
    dump of the key's HTML).
-6. Multiple cards (family): one config entry per card is assumed. Naming of
-   entities per card.
 
 ---
 
@@ -422,8 +422,33 @@ homepage), library card number, PIN (`password` selector).
    allow continue with a description that "current requests" won't be available.
 5. `await client.login()` → `invalid_auth` (show the catalog's message via
    description placeholder; it includes "attempt N of 5").
-6. Store `data = {url: client.base_url + ctx, card, pin}`; title = library name /
-   user label.
+6. Store `data = {url: client.base_url + ctx, card, pin}`. The entry represents
+   **one library card**; its title names the card and becomes the device name and
+   entity ID prefix. Suggested title: `<name> ••<last 4 of card>`; add the library
+   name when the user already has an entry for a different catalog host. Show it as
+   an editable field (prefilled) so the user decides.
+   * Name (**decided**): the name of the HA user running the config flow, e.g.
+     `user = await self.hass.auth.async_get_user(self.context["user_id"])`
+     → `user.name`. If there's no user id or name, fall back to
+     `Library card ••1234`. For a family member's card the user edits the
+     prefilled title. No library change needed; nothing is scraped.
+   * Library name (**decided**): asked from the user. Only when another entry
+     of this integration has a different catalog host (compare
+     `URL(entry.data[url]).host`): show a "Library name" text field (empty,
+     required in that case) and append it to the suggested title. With a
+     single catalog the field isn't shown and the title stays `<name> ••<last 4>`.
+     Nothing is scraped; the library doesn't need a `catalog_name`.
+   * Renaming existing cards (**decided**): in that same step, also show one
+     text field per existing entry from a *different* catalog host, prefilled
+     with its current title, so the user can add that card's library name
+     (e.g. `Jane ••1234` → `Jane ••1234 Other Library`). On submit, for each
+     changed one: `hass.config_entries.async_update_entry(other, title=new)`
+     and update its device name via the device registry
+     (`async_update_device(device.id, name=new)`; leave `name_by_user` alone).
+     Existing entity IDs are **not** changed (automations keep working); say so
+     in the field description. HA's own "Rename" on the integration page also
+     works at any time; make the device name follow the entry title on setup
+     (`DeviceInfo(name=entry.title)`) so a reload picks it up.
 7. `unique_id`: e.g. `f"{host}:{sha256(card)[:16]}"`; `_abort_if_unique_id_configured()`.
 
 **Re-auth** (`async_step_reauth` / `reauth_confirm`): ask for PIN (and card),
@@ -556,7 +581,7 @@ attribute limit for ~10 books; trim keys if lists get long). Dashboard:
 ```jinja
 | Book | Status | Date |
 |---|---|---|
-{% for b in state_attr('sensor.polaris_powerpac_requested', 'books') -%}
+{% for b in state_attr('sensor.<entry>_requested', 'books') -%}
 | {{ b.title }} | {{ b.status_text or b.state }} | {{ b.key_date or 'estimating…' }} |
 {% endfor %}
 ```
@@ -566,8 +591,14 @@ Consider excluding the `books` attribute from the recorder
 
 ### 7.5b Other entities
 
+**`<entry>` in entity IDs** = the slug of the config entry's title, i.e. the
+library card. With `has_entity_name=True` HA builds `<platform>.<device name>_<entity name>`,
+and the device is named after the entry, so a card titled "Jane's card" gives
+`sensor.jane_s_card_requested`, `todo.jane_s_card_checked_out`. Users can rename
+entity IDs; `unique_id` uses the hidden `entry_id` and never changes.
+
 Use `has_entity_name=True`, `translation_key`, `unique_id=f"{entry_id}_{key}"`,
-one device per config entry:
+one device per config entry (= per library card):
 `DeviceInfo(identifiers={(DOMAIN, entry_id)}, name=<entry title>,
 manufacturer="Clarivate", model="Polaris PowerPAC", entry_type=DeviceEntryType.SERVICE,
 configuration_url=<catalog base url>)`.
@@ -701,7 +732,10 @@ mocking `PolarisClient` / `run_check`.
   or build `Account`/`Checkout`/`Hold`/`TitleInfo` objects directly
   (see `tests/test_check.py` `StubClient`, `tests/test_tracker.py`).
 * Config flow tests: success, invalid_url, not_catalog, cannot_connect,
-  invalid_auth (no retry), missing ctx, duplicate unique_id, reauth.
+  invalid_auth (no retry), missing ctx, duplicate unique_id, reauth; title
+  prefill from the HA user (and fallback with no user); second catalog asks for
+  a library name and renames existing entries + devices without changing
+  entity IDs; same catalog doesn't ask.
 * Coordinator: auth error → re-auth; connection/parse error → UpdateFailed and
   tracker unchanged; events fired; Store saved.
 * Calendar: inclusive→exclusive end conversion; option B stages.
