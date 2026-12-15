@@ -1,0 +1,7 @@
+blank_issues_enabled: true
+contact_links:
+  - name: A problem in Home Assistant (sensors, calendars, To-do lists, setup)
+    url: https://github.com/apaperclip/polaris_powerpac_library/issues
+    about: >-
+      The Polaris PowerPAC Library integration has its own issue tracker. Open issues here only for the Python
+      client itself: logging in, reading or parsing a catalog page.

@@ -1,21 +1,26 @@
-# Running with your real card (outside the agent's container)
+# Running with your real card (outside the dev container)
 
-Run these in your own host terminal, not through the coding agent.
+Run these in your own host terminal, not through a coding agent or the dev container: the throwaway container
+below sees only this folder, and your card number and PIN disappear with it.
 
-## 1. On the host, go to the folder containing `aiopolaris-powerpac`
+Everyday development happens in the Home Assistant integration's dev container, which mounts this repository
+beside the integration (see its `docs/development/LIBRARY_WORKSPACE.md`). The old agent workspace with its own
+`dockerfile` is retired.
+
+## 1. On the host, go to this repository's folder
 
 ```bash
-cd /path/to/your/workspace      # the folder mounted as /workspace
-ls                              # should show: dockerfile  aiopolaris-powerpac
+cd "$POLARIS_LIB_DIR"           # or wherever aiopolaris_powerpac is checked out
+ls                              # should show: pyproject.toml  src  tests  ...
 ```
 
 ## 2. Start a throwaway container and enter it
 
 ```bash
 docker run --rm -it \
-  -v "$PWD/aiopolaris-powerpac:/app" \
+  -v "$PWD:/app" \
   -w /app \
-  python:3.13-slim \
+  python:3.14-slim \
   bash
 ```
 
@@ -25,7 +30,7 @@ Your prompt changes to something like `root@3f2a1c9b7d10:/app#`.
 
 ```bash
 pip install -q --force-reinstall --no-deps . 2>/dev/null || pip install -q .
-aiopolaris-powerpac --version     # should print 0.10.0 or newer
+aiopolaris-powerpac --version     # should print 0.11.0 or newer
 ```
 
 ## 4. Enter credentials (PIN is not echoed)
@@ -53,7 +58,7 @@ exit
 ## 7. On the host, read the files before sharing
 
 ```bash
-less aiopolaris-powerpac/fixtures/itemsout.html aiopolaris-powerpac/fixtures/requests.html
+less fixtures/itemsout.html fixtures/requests.html
 ```
 
 ## Optional: lockout check
@@ -69,5 +74,5 @@ POLARIS_BARCODE=29999000000000 POLARIS_PIN=0000 aiopolaris-powerpac "$POLARIS_UR
 
 ## If something goes wrong
 
-- `fixtures/` owned by root on the host: `sudo chown -R $USER aiopolaris-powerpac/fixtures`
-- `pip install` fails mentioning `.venv`: delete `aiopolaris-powerpac/.venv` and retry
+- `fixtures/` owned by root on the host: `sudo chown -R $USER fixtures`
+- `pip install` fails mentioning `.venv`: delete `.venv` and retry

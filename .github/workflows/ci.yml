@@ -28,4 +28,4 @@ jobs:
       - name: Type check (strict)
         run: uv run mypy
       - name: Tests (coverage gate in pyproject.toml)
-        run: uv run pytest -q
+        run: uv run pytest -q --cov --cov-report=term-missing:skip-covered
