@@ -53,6 +53,8 @@ integration. It only reads the catalog and returns what the pages say; the integ
 book's history, estimated ready dates, metrics and events itself. (Up to 0.10.0 that tracking lived
 here as `Tracker`, `run_check` and `summary`; 0.11.0 removed it.)
 
+Catalog facts and the full API: **[docs/HA_INTEGRATION_GUIDE.md](docs/HA_INTEGRATION_GUIDE.md)**.
+
 What an integration calls, each a coroutine:
 
 | Call | Returns |
