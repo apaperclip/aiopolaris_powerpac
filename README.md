@@ -48,58 +48,42 @@ Exceptions: `PolarisAuthError` (→ `ConfigEntryAuthFailed`),
 
 ## Home Assistant usage
 
-> Building the integration? Start with **[docs/HA_INTEGRATION_GUIDE.md](docs/HA_INTEGRATION_GUIDE.md)**
-> — decisions, catalog facts, full API reference and the recommended design.
+This client backs the [Polaris PowerPAC Library](https://github.com/apaperclip/polaris_powerpac_library)
+integration. It only reads the catalog and returns what the pages say; the integration keeps each
+book's history, estimated ready dates, metrics and events itself. (Up to 0.10.0 that tracking lived
+here as `Tracker`, `run_check` and `summary`; 0.11.0 removed it.)
 
-One call per check does everything in the right order:
+What an integration calls, each a coroutine:
 
-```python
-from aiopolaris_powerpac import CheckScope, PolarisClient, Tracker, run_check, summary
-
-client = PolarisClient(catalog_url, barcode, pin, session=async_create_clientsession(hass),
-                       status_overrides={"Active": "pending"})
-tracker = Tracker.from_dict(await store.async_load())
-
-result = await run_check(client, tracker, dt_util.now().date())   # CheckResult (full check)
-# between full checks, only re-read the requests page (ready for pickup, position):
-# result = await run_check(client, tracker, today, scope=CheckScope.REQUESTS)
-await store.async_save(tracker.to_dict())
-for event in result.events:                       # EventType values
-    hass.bus.async_fire(f"polaris_powerpac_{event.type}", {...})
-
-journeys = tracker.journeys(today)                # calendar: one event per book
-metrics = summary(tracker, today)                 # sensors
-```
-
-`run_check` policy:
-
-| Step | On failure |
+| Call | Returns |
 |---|---|
-| Account pages (checkouts + requests) | Raise; tracker untouched (no false "returned") |
-| Details pages, new items only, max 20 per check | Skip that item, retry next check |
-| One batched title search | Continue with previous counts |
-| `PolarisAuthError` anywhere | Raise: stop polling, re-authenticate (avoids lockout) |
+| `verify_catalog()` | the catalog's base URL; `PolarisNotCatalogError` if it is not a PowerPAC catalog |
+| `login()` / `logout()` | logs the card in, or ends the session on the server |
+| `get_account()` | `Account(checkouts, holds)`: the checked-out and requests pages |
+| `get_item_details(checkout)` | `ItemDetails` (checkout date, branch, barcode) or `None` without a link |
+| `get_request_details(hold)` | `RequestDetails` (placed, activation and expiration dates) or `None` |
+| `get_titles(bib_ids)` | `{bib_id: TitleInfo}` with copy counts, from one batched title search |
+| `get_copy_status(bib_id)` | `TitleInfo` with per-branch availability and a per-copy `CopyCounts` breakdown |
 
-`scope=CheckScope.REQUESTS` reads only the requests page (plus details of new
-requests) and leaves checked-out books untouched. If a request is no longer
-listed, it also reads the checked-out page, so a picked-up book is recorded as a
-loan linked to its request rather than a removed request.
+Map the exceptions like this:
 
-Exceptions: `PolarisAuthError` → `ConfigEntryAuthFailed`; `PolarisConnectionError`,
-`PolarisParseError` → `UpdateFailed`; `PolarisNotCatalogError` / `ValueError` → config flow error.
+| Exception | In Home Assistant |
+|---|---|
+| `PolarisAuthError` | `ConfigEntryAuthFailed`: stop checking and ask for the PIN again (avoids the lockout) |
+| `PolarisConnectionError`, `PolarisParseError` | `UpdateFailed` |
+| `PolarisNotCatalogError`, `ValueError` from `normalize_catalog_url()` | a config flow error |
 
-Everything exposed is HA-friendly: `int`, `float`, `date`, `StrEnum`
-(`HoldStatus`, `JourneyState`, `EventType`, `RequestOutcome`, `ProjectionMethod`).
+`status_overrides={"Active": "pending"}` maps a library's own status labels to `HoldStatus` where they
+differ from Polaris's standard names; mapping labels counts as parsing, so it stays here.
 
-* **The catalog is the source of truth.** A successful check is applied as-is.
-* **Journeys** (request → loan → return) map 1:1 to calendar events.
-* **Estimated ready date**: status-based immediately (found, shipped, held); queue-based
-  after 7 days of observation, seeded by the loan period learned from your checkouts.
+Everything returned is Home Assistant friendly: `int`, `date`, `str` and `StrEnum` (`HoldStatus`,
+`CopyStatus`), in dataclasses.
 
 ## Being a good citizen to the library's server
 
-* About **5 requests per daily check**: login only if the session expired, 2 account
-  pages, details once per new item, 2 requests for all title counts (batched search).
+* A typical check by the integration is about **5 requests**: login only if the session
+  expired, 2 account pages, details once per new item, 2 requests for all title counts
+  (batched search).
 * At least **1 second between requests** (`request_interval`), requests never run
   in parallel, no automatic retries, gzip, a 30 s timeout.
 * Honest `User-Agent: aiopolaris-powerpac/<version> (personal library account sync; Home Assistant)`.
@@ -124,9 +108,8 @@ and timeouts, secrets never logged, session injection, request pacing.
 Home Assistant library rules covered by tests (`tests/test_quality.py`, `tests/test_e2e.py`):
 async-only I/O with no blocking calls, injected `aiohttp` session never closed by the
 client, strict typing with `py.typed`, minimal dependencies (`aiohttp`, `beautifulsoup4`),
-distinct error types for mapping to `ConfigEntryAuthFailed` / `UpdateFailed`,
-JSON-safe events and state (including state saved by older/newer versions), and
-no credentials in logs, reprs or saved state.
+distinct error types for mapping to `ConfigEntryAuthFailed` / `UpdateFailed`, and
+no credentials in logs or reprs.
 
 CI (`.github/workflows/ci.yml`) runs ruff, mypy and the tests on Python 3.12–3.14
 for every push and pull request.
@@ -137,7 +120,7 @@ Publishing uses [PyPI trusted publishing](https://docs.pypi.org/trusted-publishe
 (`.github/workflows/publish.yml`): no API token is stored anywhere.
 
 1. Bump `version` in `pyproject.toml`, run `uv lock`, commit, push.
-2. On GitHub: **Releases → Draft a new release**, tag `v<version>` (e.g. `v0.10.0`),
+2. On GitHub: **Releases → Draft a new release**, tag `v<version>` (e.g. `v0.11.0`),
    publish. The workflow reruns CI, checks the tag matches the version, builds and
    uploads to PyPI.
 
