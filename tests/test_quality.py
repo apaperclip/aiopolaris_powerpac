@@ -8,7 +8,6 @@ and honest dependency footprint, JSON-safe data, and stable error types.
 import ast
 import enum
 import inspect
-import json
 import tomllib
 from importlib.metadata import version
 from pathlib import Path
@@ -23,8 +22,6 @@ from aiopolaris_powerpac import (
     PolarisError,
     PolarisNotCatalogError,
     PolarisParseError,
-    Tracker,
-    run_check,
 )
 
 PKG = Path(aiopolaris_powerpac.__file__).parent
@@ -42,7 +39,6 @@ def test_every_client_io_method_is_a_coroutine():
                   "get_title_info", "get_copy_status", "fetch_details_page", "fetch_raw"]
     for name in io_methods:
         assert inspect.iscoroutinefunction(getattr(PolarisClient, name)), name
-    assert inspect.iscoroutinefunction(run_check)
 
 
 def test_library_code_does_no_blocking_io():
@@ -92,8 +88,7 @@ def test_public_api_is_importable_and_enums_are_strenums():
         if isinstance(obj, type) and issubclass(obj, enum.Enum):
             enums.append(name)
             assert issubclass(obj, enum.StrEnum), name              # JSON/HA friendly
-    assert set(enums) >= {"HoldStatus", "JourneyState", "EventType", "RequestOutcome",
-                          "ProjectionMethod", "CopyStatus", "StepKind"}
+    assert set(enums) >= {"HoldStatus", "CopyStatus"}
 
 
 # --------------------------------------------------------------------------- #
@@ -122,22 +117,14 @@ def test_error_messages_are_user_presentable():
 # secrets and stored data
 # --------------------------------------------------------------------------- #
 
-async def test_credentials_are_not_in_reprs_or_saved_state(catalog_factory):
-    from datetime import date
-
-    from fake_catalog import CTX  # noqa: F401
-
+async def test_credentials_are_not_in_reprs_or_results(catalog_factory):
     card, pin = "29999000111222", "73914"
-    fake, url, _ = await catalog_factory(good=(card, pin))
+    _, url, _ = await catalog_factory(good=(card, pin))
     client = PolarisClient(url, card, pin)
-    tracker = Tracker()
     async with client:
-        await run_check(client, tracker, date(2026, 12, 11))
-    for text in (repr(client), str(client), json.dumps(tracker.to_dict())):
+        account = await client.get_account()
+    for text in (repr(client), str(client), repr(account)):
         assert card not in text and pin not in text
-    for j in tracker.journeys(date(2026, 12, 11)):
-        row = json.dumps(j.as_row())
-        assert card not in row and pin not in row
 
 
 @pytest.mark.parametrize("module", [p.name for p in LIBRARY_MODULES])
