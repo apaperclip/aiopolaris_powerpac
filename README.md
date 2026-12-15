@@ -111,7 +111,7 @@ Everything exposed is HA-friendly: `int`, `float`, `date`, `StrEnum`
 
 ```bash
 uv sync
-uv run pytest            # 270+ tests, fails below 95% coverage (branch coverage; currently 100%)
+uv run pytest --cov      # 180+ tests; --cov fails below 95% coverage (branch coverage; currently 100%)
 uv run mypy              # strict
 uv run ruff check src tests
 ```
