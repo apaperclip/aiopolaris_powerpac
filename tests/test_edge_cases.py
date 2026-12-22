@@ -103,6 +103,8 @@ def test_hold_cells_without_repeated_label_spans():
     ("Held until 12/18/2026", date(2026, 12, 18)),
     ("Held", None),
     ("Pick up by 1/5/2027", date(2027, 1, 5)),
+    ("Held (through 1/9/2027)", date(2027, 1, 9)),
+    ("Held thru 1/9/2027", date(2027, 1, 9)),
 ])
 def test_ready_hold_pickup_date_from_status_text(status, pickup_by):
     html = f"<table><tr><th>Title</th><th>Status</th></tr><tr><td><a href='x'>Book</a></td><td>{status}</td></tr></table>"

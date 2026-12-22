@@ -331,7 +331,7 @@ def _row_identifiers(cells: list[Tag]) -> dict[str, str | None]:
 
 # "(as of 12/11/2026)" or "(since 12/11/2026)": when the status last changed
 _AS_OF_RE = re.compile(r"(?:as\s+of|since)\s+(\d{1,2}/\d{1,2}/\d{2,4})", re.I)
-_UNTIL_RE = re.compile(r"(?:until|pick\s*up\s*by|by)\s+(\d{1,2}/\d{1,2}/\d{2,4})", re.I)
+_UNTIL_RE = re.compile(r"(?:until|through|thru|pick\s*up\s*by|by)\s+(\d{1,2}/\d{1,2}/\d{2,4})", re.I)
 _DETAIL_LINK_TEXT = ("detail", "information link")
 _JS_URL_RE = re.compile(r"""['"]([^'"]*\.aspx[^'"]*)['"]""", re.I)
 
